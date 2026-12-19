@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena Editor</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 14px; background: #181a1f; color: #e8e8e8; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { padding: 8px 12px; background: #242832; border-bottom: 1px solid #333; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; }
+  #status { color: #a9c7e6; font-size: 13px; }
+  #toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; background: #20242d; border-bottom: 1px solid #333; }
+  button { background: #313846; color: #eee; border: 1px solid #4a5568; border-radius: 5px; padding: 5px 9px; cursor: pointer; font: inherit; }
+  button:hover:not(:disabled) { background: #3b4557; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  input[type=number] { background: #11151c; color: #eee; border: 1px solid #4a5568; border-radius: 4px; padding: 3px 5px; width: 100%; font: inherit; }
+  label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #bfc8d6; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  #canvas-wrap { flex: 1; overflow: auto; background: #0d0f13; min-width: 0; position: relative; }
+  canvas { display: block; background: #111; }
+  #sidebar { width: 370px; min-width: 290px; overflow: auto; background: #1b1f27; border-left: 1px solid #333; padding: 10px; }
+  .panel { background: #242a34; border: 1px solid #343d4b; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+  .panel h2 { font-size: 14px; margin: 0 0 8px; color: #d9e2ef; }
+  .hint { color: #9aa7b8; font-size: 12px; line-height: 1.35; }
+  .small { font-size: 12px; color: #a9b6c8; }
+  .muted { color: #8d9bb0; font-weight: normal; }
+  .ok { color: #59d98c; }
+  .warn { color: #ffb454; }
+  .sep { width: 1px; height: 22px; background: #3a4352; margin: 0 4px; }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .row input { flex: 1; min-width: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .arena-card { position: relative; border: 1px solid #3a4352; border-radius: 5px; padding: 6px 26px 6px 8px; margin-bottom: 6px; cursor: pointer; background: #202630; }
+  .arena-card:hover { background: #29313e; }
+  .arena-card.selected { border-color: #ff9f43; background: #332a21; }
+  .arena-card .mini { position: absolute; right: 4px; top: 4px; padding: 1px 6px; font-size: 14px; line-height: 1.2; background: #3a2020; border-color: #6b3030; }
+  .sel-title { margin-bottom: 6px; }
+  hr { border: 0; border-top: 1px solid #3a4352; margin: 10px 0; }
+  .check { display: flex; flex-direction: row; align-items: center; gap: 8px; color: #dfe7f1; }
+  .check input { width: auto; }
+  #download-btn { width: 100%; margin-top: 8px; padding: 8px; font-weight: bold; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Arena Editor</h1>
+    <div id="status">Loading image…</div>
+  </header>
+
+  <div id="toolbar">
+    <button id="new-circle">New circle</button>
+    <button id="new-ellipse">New ellipse</button>
+    <button id="new-polygon">New polygon</button>
+    <button id="finish-polygon" disabled>Finish polygon</button>
+    <button id="cancel-mode" disabled>Cancel</button>
+    <button id="delete-selected" disabled>Delete selected</button>
+    <button id="reset">Reset</button>
+    <span class="sep"></span>
+    <button id="zoom-out">−</button>
+    <span id="zoom-label">100%</span>
+    <button id="zoom-in">+</button>
+    <button id="fit">Fit</button>
+    <button id="body-frame" hidden>Show body frame</button>
+  </div>
+
+  <div id="main">
+    <div id="canvas-wrap"><canvas id="cv"></canvas></div>
+    <aside id="sidebar">
+      <section class="panel">
+        <h2>Scale</h2>
+        <label>mm per pixel
+          <input id="scale-input" type="number" step="any" min="0" placeholder="not set">
+        </label>
+        <div class="hint" id="scale-hint"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Arenas</h2>
+        <div id="arena-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Selected arena</h2>
+        <div id="selected-controls" class="hint">Click an arena on the image.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Final confirmation</h2>
+        <label class="check"><input id="final-confirm" type="checkbox"> I confirm this is the final arena set.</label>
+        <button id="download-btn" disabled>Download arenas.json</button>
+        <div class="hint" id="final-hint"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+const INPUT = __ARENA_EDITOR_INPUT__;
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('cv');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('canvas-wrap');
+  const sidebar = document.getElementById('sidebar');
+  const statusEl = document.getElementById('status');
+  const finalConfirmEl = document.getElementById('final-confirm');
+  const downloadBtn = document.getElementById('download-btn');
+  const finalHint = document.getElementById('final-hint');
+  const deleteBtn = document.getElementById('delete-selected');
+  const finishBtn = document.getElementById('finish-polygon');
+  const cancelBtn = document.getElementById('cancel-mode');
+  const zoomLabel = document.getElementById('zoom-label');
+
+  const initialRawArenas = Array.isArray(INPUT.arenas) ? clone(INPUT.arenas) : [];
+  const initialScale = finitePositive(Number(INPUT.scale_mm_per_px)) ? Number(INPUT.scale_mm_per_px) : null;
+
+  const state = {
+    img: null,
+    width: Number(INPUT.width) || 0,
+    height: Number(INPUT.height) || 0,
+    source_sha256: String(INPUT.source_sha256 ?? ''),
+    outputName: String(INPUT.output_name || 'arenas.json'),
+    scale: initialScale,
+    arenas: [],
+    selectedId: null,
+    zoom: 1,
+    mode: 'idle', // idle | polygon | body
+    draftPolygon: [],
+    bodyDraft: [],
+    bodyTargetId: null,
+    drag: null,
+    finalConfirm: false
+  };
+
+  function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+  function finitePositive(v) { return typeof v === 'number' && Number.isFinite(v) && v > 0; }
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function numStr(v) {
+    if (v === null || v === undefined || v === '') return '';
+    const n = Number(v);
+    return Number.isFinite(n) ? String(n) : '';
+  }
+  function fmt(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return '—';
+    return String(Number(n.toFixed(6)));
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+  function status(msg) { statusEl.textContent = msg; }
+
+  function maxZoom() {
+    const MAX_CANVAS = 20000;
+    const w = Math.max(1, state.width);
+    const h = Math.max(1, state.height);
+    return Math.max(0.05, Math.min(10, MAX_CANVAS / w, MAX_CANVAS / h));
+  }
+  function clampZoom(z) { return clamp(z, 0.05, maxZoom()); }
+
+  function selectedArena() {
+    return state.arenas.find(a => a.id === state.selectedId) || null;
+  }
+
+  function genId(prefix) {
+    const used = new Set(state.arenas.map(a => a.id));
+    let i = 1;
+    let id;
+    do { id = prefix + '-' + i++; } while (used.has(id));
+    return id;
+  }
+
+  function normalizeArena(raw, idx) {
+    raw = raw || {};
+    const shape = ['circle', 'ellipse', 'polygon'].includes(raw.shape) ? raw.shape : 'polygon';
+    const cx = state.width / 2;
+    const cy = state.height / 2;
+    const baseR = Math.max(5, Math.min(state.width || 20, state.height || 20) * 0.1);
+
+    let ellipse = null;
+    if (shape === 'circle' || shape === 'ellipse') {
+      let e = Array.isArray(raw.ellipse) && raw.ellipse.length >= 4
+        ? raw.ellipse.slice(0, 4).map(Number)
+        : [cx, cy, baseR, baseR];
+      if (!e.every(Number.isFinite)) e = [cx, cy, baseR, baseR];
+      if (shape === 'circle') {
+        const r = Math.max(1, Math.abs(e[2]) || Math.abs(e[3]) || baseR);
+        e = [e[0], e[1], r, r];
+      } else {
+        e[2] = Math.max(1, Math.abs(e[2]) || baseR);
+        e[3] = Math.max(1, Math.abs(e[3]) || baseR);
+      }
+      ellipse = e;
+    }
+
+    let vertices = [];
+    if (shape === 'polygon') {
+      if (Array.isArray(raw.vertices)) {
+        vertices = raw.vertices
+          .filter(v => Array.isArray(v) && v.length >= 2)
+          .map(v => [Number(v[0]), Number(v[1])])
+          .filter(v => v.every(Number.isFinite));
+      }
+      if (vertices.length < 3) {
+        const r = Math.max(10, Math.min(state.width || 100, state.height || 100) * 0.12);
+        vertices = [[cx - r, cy - r], [cx + r, cy - r], [cx, cy + r]];
+      }
+    }
+
+    let candidate = Number(raw.candidate_body_length_mm);
+    if (!finitePositive(candidate)) candidate = null;
+
+    return {
+      id: String(raw.id ?? ('arena-' + (idx + 1))),
+      shape,
+      ellipse,
+      vertices,
+      candidate_body_length_mm: candidate,
+      candidate_body_length_px: candidate && initialScale ? candidate / initialScale : null,
+      body_length_mm: null,
+      body_length_confirmed: false,
+      body_length_method: null,
+      bodyPts: null
+    };
+  }
+
+  function buildArenas(rawList) {
+    const used = new Set();
+    const out = [];
+    (rawList || []).forEach((raw, idx) => {
+      const a = normalizeArena(raw, idx);
+      let base = a.id || ('arena-' + (idx + 1));
+      let id = base;
+      let n = 1;
+      while (used.has(id)) id = base + '-' + (n++);
+      a.id = id;
+      used.add(id);
+      out.push(a);
+    });
+    return out;
+  }
+
+  function resetEditor() {
+    state.scale = initialScale;
+    state.arenas = buildArenas(initialRawArenas);
+    state.selectedId = state.arenas[0] ? state.arenas[0].id : null;
+    state.mode = 'idle';
+    state.draftPolygon = [];
+    state.bodyDraft = [];
+    state.bodyTargetId = null;
+    state.drag = null;
+    state.finalConfirm = false;
+    state.zoom = 1;
+    renderAll();
+  }
+
+  function recomputeDrawnLength(a) {
+    if (!a || !a.bodyPts || a.bodyPts.length < 2) return;
+    if (finitePositive(state.scale)) {
+      const dx = a.bodyPts[1][0] - a.bodyPts[0][0];
+      const dy = a.bodyPts[1][1] - a.bodyPts[0][1];
+      a.body_length_mm = Math.hypot(dx, dy) * state.scale;
+    } else {
+      a.body_length_mm = null;
+    }
+  }
+
+  function invalidate(a, geometryChanged = false) {
+    if (geometryChanged && a) {
+      a.candidate_body_length_mm = null;
+      a.candidate_body_length_px = null;
+      if (a.body_length_method === 'accepted_suggestion') {
+        a.body_length_mm = null;
+        a.body_length_method = null;
+      }
+    }
+    if (a) a.body_length_confirmed = false;
+    state.finalConfirm = false;
+    finalConfirmEl.checked = false;
+  }
+
+  function renderCanvas() {
+    if (!state.img || !state.width || !state.height) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const z = state.zoom;
+    const cw = Math.max(1, Math.round(state.width * z));
+    const ch = Math.max(1, Math.round(state.height * z));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+      canvas.style.width = cw + 'px';
+      canvas.style.height = ch + 'px';
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(z, 0, 0, z, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(state.img, 0, 0, state.width, state.height);
+
+    for (const a of state.arenas) drawArena(a, a.id === state.selectedId);
+    if (state.mode === 'polygon') drawDraftPolygon();
+    if (state.mode === 'body' && state.bodyDraft.length) drawBodyDraft();
+  }
+
+  function drawArena(a, selected) {
+    const z = state.zoom;
+    ctx.save();
+    ctx.lineWidth = (selected ? 3 : 1.5) / z;
+    ctx.strokeStyle = selected ? '#ff9f43' : 'rgba(80, 200, 255, 0.9)';
+    ctx.fillStyle = selected ? 'rgba(255, 159, 67, 0.15)' : 'rgba(80, 200, 255, 0.08)';
+
+    if (a.shape === 'circle' || a.shape === 'ellipse') {
+      const e = a.ellipse;
+      ctx.beginPath();
+      ctx.ellipse(e[0], e[1], e[2], e[3], 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      a.vertices.forEach((v, i) => i ? ctx.lineTo(v[0], v[1]) : ctx.moveTo(v[0], v[1]));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (selected) drawHandles(a);
+    if (selected && a.bodyPts) drawBodyLine(a);
+    ctx.restore();
+  }
+
+  function drawHandles(a) {
+    const z = state.zoom;
+    const r = 6 / z;
+    const s = 10 / z;
+    ctx.save();
+    ctx.lineWidth = 1.5 / z;
+    ctx.strokeStyle = '#111';
+    ctx.fillStyle = '#fff';
+
+    if (a.shape === 'circle' || a.shape === 'ellipse') {
+      const [cx, cy, rx, ry] = a.ellipse;
+      drawHandleCircle(cx, cy, r);
+      drawHandleSquare(cx + rx, cy, s);
+      drawHandleSquare(cx - rx, cy, s);
+      drawHandleSquare(cx, cy + ry, s);
+      drawHandleSquare(cx, cy - ry, s);
+    } else {
+      for (const v of a.vertices) drawHandleSquare(v[0], v[1], s);
+    }
+    ctx.restore();
+  }
+
+  function drawHandleCircle(x, y, r) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function drawHandleSquare(x, y, s) {
+    ctx.beginPath();
+    ctx.rect(x - s / 2, y - s / 2, s, s);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function drawBodyLine(a) {
+    if (!a.bodyPts || a.bodyPts.length < 2) return;
+    const p0 = a.bodyPts[0];
+    const p1 = a.bodyPts[1];
+    const z = state.zoom;
+    ctx.save();
+    ctx.lineWidth = 3 / z;
+    ctx.strokeStyle = '#00e676';
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.stroke();
+
+    ctx.fillStyle = '#00e676';
+    ctx.strokeStyle = '#033';
+    ctx.lineWidth = 1.5 / z;
+    for (const p of [p0, p1]) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 7 / z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (finitePositive(a.body_length_mm)) {
+      const mx = (p0[0] + p1[0]) / 2;
+      const my = (p0[1] + p1[1]) / 2;
+      const text = fmt(a.body_length_mm) + ' mm';
+      ctx.font = `${13 / z}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.lineWidth = 3 / z;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(text, mx, my - 8 / z);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(text, mx, my - 8 / z);
+    }
+    ctx.restore();
+  }
+
+  function drawDraftPolygon() {
+    const pts = state.draftPolygon;
+    if (!pts.length) return;
+    const z = state.zoom;
+    ctx.save();
+    ctx.strokeStyle = '#ffe066';
+    ctx.fillStyle = 'rgba(255,224,102,0.10)';
+    ctx.lineWidth = 2 / z;
+    ctx.setLineDash([6 / z, 4 / z]);
+
+    if (pts.length >= 2) {
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      if (pts.length >= 3) ctx.closePath();
+      ctx.stroke();
+      if (pts.length >= 3) ctx.fill();
+    }
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ffe066';
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1.5 / z;
+    for (const p of pts) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 5 / z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBodyDraft() {
+    const p = state.bodyDraft[0];
+    if (!p) return;
+    ctx.save();
+    ctx.strokeStyle = '#00e676';
+    ctx.fillStyle = '#00e676';
+    ctx.lineWidth = 2 / state.zoom;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 6 / state.zoom, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function pointInPolygon(a, x, y) {
+    let inside = false;
+    const vs = a.vertices;
+    for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+      const xi = vs[i][0], yi = vs[i][1];
+      const xj = vs[j][0], yj = vs[j][1];
+      const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function arenaAt(x, y) {
+    for (let i = state.arenas.length - 1; i >= 0; i--) {
+      const a = state.arenas[i];
+      if (a.shape === 'polygon') {
+        if (pointInPolygon(a, x, y)) return a;
+      } else {
+        const e = a.ellipse;
+        const dx = (x - e[0]) / e[2];
+        const dy = (y - e[1]) / e[3];
+        if (dx * dx + dy * dy <= 1) return a;
+      }
+    }
+    return null;
+  }
+
+  function near(x, y, px, py, tol) {
+    const dx = x - px;
+    const dy = y - py;
+    return dx * dx + dy * dy <= tol * tol;
+  }
+
+  function getSelectedHandle(x, y) {
+    const a = selectedArena();
+    if (!a) return null;
+    const tol = 10 / state.zoom;
+
+    if (a.bodyPts) {
+      for (let i = 0; i < a.bodyPts.length; i++) {
+        if (near(x, y, a.bodyPts[i][0], a.bodyPts[i][1], tol)) return { kind: 'body', index: i };
+      }
+    }
+
+    if (a.shape === 'circle' || a.shape === 'ellipse') {
+      const [cx, cy, rx, ry] = a.ellipse;
+      if (near(x, y, cx, cy, tol)) return { kind: 'ellipse-center' };
+      if (near(x, y, cx + rx, cy, tol)) return { kind: 'ellipse-right' };
+      if (near(x, y, cx - rx, cy, tol)) return { kind: 'ellipse-left' };
+      if (near(x, y, cx, cy + ry, tol)) return { kind: 'ellipse-bottom' };
+      if (near(x, y, cx, cy - ry, tol)) return { kind: 'ellipse-top' };
+    } else {
+      for (let i = 0; i < a.vertices.length; i++) {
+        if (near(x, y, a.vertices[i][0], a.vertices[i][1], tol)) return { kind: 'vertex', index: i };
+      }
+    }
+    return null;
+  }
+
+  function eventPt(e) {
+    const r = canvas.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (canvas.width / Math.max(1, r.width));
+    const py = (e.clientY - r.top) * (canvas.height / Math.max(1, r.height));
+    return { x: px / state.zoom, y: py / state.zoom };
+  }
+
+  function updateCursor() {
+    canvas.style.cursor = (state.mode === 'polygon' || state.mode === 'body')
+      ? 'crosshair'
+      : (state.drag ? 'grabbing' : 'default');
+  }
+
+  function updateZoomLabel() {
+    zoomLabel.textContent = Math.round(state.zoom * 100) + '%';
+  }
+
+  function updateToolbar() {
+    deleteBtn.disabled = !selectedArena();
+    finishBtn.disabled = !(state.mode === 'polygon' && state.draftPolygon.length >= 3);
+    cancelBtn.disabled = state.mode === 'idle';
+    updateCursor();
+  }
+
+  function geometryError() {
+    const cross = (a, b, p) => (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+    const inside = ([x, y]) => x >= 0 && x < state.width && y >= 0 && y < state.height;
+    const outlines = [];
+    for (const a of state.arenas) {
+      let points;
+      if (a.shape === 'polygon') {
+        points = a.vertices;
+        if (points.length < 3 || new Set(points.map(p => p.join(','))).size !== points.length)
+          return a.id + ' needs at least three distinct vertices.';
+        const direction = Math.sign(cross(points[0], points[1], points[2]));
+        if (!direction || points.some((p, i) => {
+          const next = points[(i+1)%points.length];
+          return points.some((q, j) => j !== i && j !== (i+1)%points.length &&
+            direction*cross(p, next, q) <= 0);
+        })) return a.id + ' needs a convex polygon with ordered vertices.';
+      } else {
+        const [x, y, rx, ry] = a.ellipse;
+        if (![rx, ry].every(finitePositive) || !inside([x-rx, y-ry]) || !inside([x+rx, y+ry]))
+          return a.id + ' must fit inside the first image.';
+        points = Array.from({length: 64}, (_, i) => {
+          const angle = i*Math.PI/32;
+          return [x+rx*Math.cos(angle), y+ry*Math.sin(angle)];
+        });
+      }
+      if (!points.every(inside)) return a.id + ' must fit inside the first image.';
+      for (const [otherId, other] of outlines) {
+        const separated = (polygon, comparison) => polygon.some((p, i) => {
+          const next = polygon[(i+1)%polygon.length];
+          const side = Math.sign(cross(p, next, polygon[(i+2)%polygon.length]));
+          const edge = Math.hypot(next[0]-p[0], next[1]-p[1]);
+          return comparison.every(q => side*cross(p, next, q) <= edge);
+        });
+        if (!separated(points, other) && !separated(other, points))
+          return a.id + ' overlaps ' + otherId + '. Adjust their boundaries.';
+      }
+      outlines.push([a.id, points]);
+    }
+    return '';
+  }
+
+  function updateFinal() {
+    const allConfirmed = state.arenas.every(a =>
+      finitePositive(a.body_length_mm) &&
+      a.body_length_confirmed &&
+      ['drawn', 'entered', 'accepted_suggestion'].includes(a.body_length_method)
+    );
+    let hint = !state.arenas.length ? 'Add at least one arena.' :
+      !finitePositive(state.scale) ? 'Enter a calibrated scale before exporting.' : geometryError();
+    if (!hint && !allConfirmed) {
+      const need = state.arenas.filter(a =>
+        !(finitePositive(a.body_length_mm) && a.body_length_confirmed)
+      ).length;
+      hint = `${need} arena(s) need a confirmed finite positive body length.`;
+    }
+    if (hint) state.finalConfirm = false;
+    finalConfirmEl.disabled = Boolean(hint);
+    downloadBtn.disabled = Boolean(hint) || !state.finalConfirm;
+    finalHint.textContent = hint || (state.finalConfirm ? 'Ready to download.' :
+      'Check the final confirmation box to enable download.');
+    finalConfirmEl.checked = state.finalConfirm;
+  }
+
+  function renderSidebar() {
+    const scaleInput = document.getElementById('scale-input');
+    scaleInput.value = state.scale == null ? '' : String(state.scale);
+    document.getElementById('scale-hint').textContent = state.scale == null
+      ? 'Enter the calibrated millimeters per pixel before exporting.'
+      : '1 px = ' + fmt(state.scale) + ' mm.';
+
+    const list = document.getElementById('arena-list');
+    if (!state.arenas.length) {
+      list.innerHTML = '<div class="hint">No arenas yet. Create one above.</div>';
+    } else {
+      list.innerHTML = state.arenas.map(a => {
+        const sel = a.id === state.selectedId ? ' selected' : '';
+        const conf = a.body_length_confirmed
+          ? '<span class="ok">confirmed</span>'
+          : '<span class="warn">unconfirmed</span>';
+        return `<div class="arena-card${sel}" data-action="select" data-id="${esc(a.id)}">
+          <div><b>${esc(a.id)}</b> <span class="muted">${esc(a.shape)}</span></div>
+          <div class="small">${finitePositive(a.body_length_mm) ? fmt(a.body_length_mm) + ' mm' : '—'} · ${conf}</div>
+          <button class="mini" data-action="delete" data-id="${esc(a.id)}" title="Delete">×</button>
+        </div>`;
+      }).join('');
+    }
+
+    const box = document.getElementById('selected-controls');
+    const a = selectedArena();
+    if (!a) {
+      box.innerHTML = '<div class="hint">Click an arena on the image or in the list.</div>';
+      updateFinal();
+      return;
+    }
+
+    let shapeHtml = '';
+    if (a.shape === 'circle') {
+      const e = a.ellipse;
+      shapeHtml = `<div class="grid3">
+        <label>cx <input data-field="cx" type="number" step="any" value="${numStr(e[0])}"></label>
+        <label>cy <input data-field="cy" type="number" step="any" value="${numStr(e[1])}"></label>
+        <label>radius <input data-field="rx" type="number" step="any" min="1" value="${numStr(e[2])}"></label>
+      </div><div class="hint">Circle keeps radius equal in x and y.</div>`;
+    } else if (a.shape === 'ellipse') {
+      const e = a.ellipse;
+      shapeHtml = `<div class="grid2">
+        <label>cx <input data-field="cx" type="number" step="any" value="${numStr(e[0])}"></label>
+        <label>cy <input data-field="cy" type="number" step="any" value="${numStr(e[1])}"></label>
+        <label>rx <input data-field="rx" type="number" step="any" min="1" value="${numStr(e[2])}"></label>
+        <label>ry <input data-field="ry" type="number" step="any" min="1" value="${numStr(e[3])}"></label>
+      </div>`;
+    } else {
+      shapeHtml = `<div class="hint">Polygon: ${a.vertices.length} vertices. Drag vertices on the image to edit. Drag inside the polygon to move it.</div>`;
+    }
+
+    const len = finitePositive(a.body_length_mm) ? fmt(a.body_length_mm) + ' mm' : '—';
+    const conf = a.body_length_confirmed ? '<span class="ok">confirmed</span>' : '<span class="warn">not confirmed</span>';
+    const method = a.body_length_method ? ` (${a.body_length_method})` : '';
+    const candText = finitePositive(a.candidate_body_length_mm)
+      ? `Accept suggestion (${fmt(a.candidate_body_length_mm)} mm)`
+      : 'No suggestion';
+    const drawnPx = (a.bodyPts && a.bodyPts.length === 2)
+      ? `Endpoint distance: ${fmt(Math.hypot(a.bodyPts[1][0] - a.bodyPts[0][0], a.bodyPts[1][1] - a.bodyPts[0][1]))} px.`
+      : 'Draw two endpoints, type a length, or accept the suggestion.';
+
+    box.innerHTML = `
+      <div class="sel-title"><b>${esc(a.id)}</b> <span class="muted">${esc(a.shape)}</span></div>
+      ${shapeHtml}
+      <hr>
+      <div><b>Body length:</b> ${len} ${conf}${method}</div>
+      <div class="hint">${drawnPx}</div>
+      <div class="row"><button data-action="draw-body">Draw body endpoints</button></div>
+      <div class="row">
+        <input id="mm-input" type="number" step="any" min="0" placeholder="mm"
+          value="${a.body_length_method === 'entered' && finitePositive(a.body_length_mm) ? numStr(a.body_length_mm) : ''}">
+        <button data-action="set-mm">Set entered mm</button>
+      </div>
+      <div class="row">
+        <button data-action="accept-suggestion" ${finitePositive(a.candidate_body_length_mm) ? '' : 'disabled'}>${candText}</button>
+      </div>
+      <div class="row">
+        <button data-action="confirm-body" ${a.body_length_confirmed || !finitePositive(a.body_length_mm) ? 'disabled' : ''}>
+          ${a.body_length_confirmed ? 'Body length confirmed' : 'Confirm body length'}
+        </button>
+      </div>
+    `;
+    updateFinal();
+  }
+
+  function renderAll() {
+    renderCanvas();
+    renderSidebar();
+    updateToolbar();
+    updateZoomLabel();
+    updateCursor();
+  }
+
+  function setZoom(z) {
+    const oldZoom = state.zoom || 1;
+    const cx = (wrap.scrollLeft + wrap.clientWidth / 2) / oldZoom;
+    const cy = (wrap.scrollTop + wrap.clientHeight / 2) / oldZoom;
+    state.zoom = clampZoom(z);
+    renderCanvas();
+    updateZoomLabel();
+    wrap.scrollLeft = cx * state.zoom - wrap.clientWidth / 2;
+    wrap.scrollTop = cy * state.zoom - wrap.clientHeight / 2;
+  }
+
+  function fitZoom() {
+    if (!state.width || !state.height) return;
+    const availW = Math.max(50, wrap.clientWidth - 30);
+    const availH = Math.max(50, wrap.clientHeight - 30);
+    const z = Math.min(availW / state.width, availH / state.height, 1);
+    state.zoom = clampZoom(z);
+    renderCanvas();
+    updateZoomLabel();
+    wrap.scrollLeft = 0;
+    wrap.scrollTop = 0;
+  }
+
+  function deleteArena(id) {
+    const idx = state.arenas.findIndex(a => a.id === id);
+    if (idx < 0) return;
+    state.arenas.splice(idx, 1);
+    if (state.selectedId === id) {
+      state.selectedId = state.arenas.length ? state.arenas[Math.min(idx, state.arenas.length - 1)].id : null;
+    }
+    if (state.bodyTargetId === id) {
+      state.mode = 'idle';
+      state.bodyDraft = [];
+      state.bodyTargetId = null;
+    }
+    state.finalConfirm = false;
+    state.drag = null;
+    renderAll();
+    status('Deleted ' + id + '.');
+  }
+
+  function createEllipse(shape) {
+    if (!state.img) return;
+    const cx = state.width / 2;
+    const cy = state.height / 2;
+    const r = Math.max(5, Math.min(state.width || 20, state.height || 20) * 0.1);
+    const a = {
+      id: genId(shape),
+      shape,
+      ellipse: shape === 'circle' ? [cx, cy, r, r] : [cx, cy, r * 1.5, r],
+      vertices: [],
+      candidate_body_length_mm: null,
+      body_length_mm: null,
+      body_length_confirmed: false,
+      body_length_method: null,
+      bodyPts: null
+    };
+    state.arenas.push(a);
+    state.selectedId = a.id;
+    state.mode = 'idle';
+    state.draftPolygon = [];
+    state.bodyDraft = [];
+    state.bodyTargetId = null;
+    state.drag = null;
+    state.finalConfirm = false;
+    renderAll();
+    status('New ' + shape + ' created. Drag its center or edge handles.');
+  }
+
+  function startPolygon() {
+    if (!state.img) return;
+    state.mode = 'polygon';
+    state.draftPolygon = [];
+    state.selectedId = null;
+    state.drag = null;
+    state.finalConfirm = false;
+    renderAll();
+    status('Click vertices on the image. At least 3, then Finish polygon.');
+  }
+
+  function finishPolygon() {
+    if (state.mode !== 'polygon' || state.draftPolygon.length < 3) {
+      status('A polygon needs at least 3 vertices.');
+      return;
+    }
+    const a = {
+      id: genId('polygon'),
+      shape: 'polygon',
+      ellipse: null,
+      vertices: state.draftPolygon.map(v => [v[0], v[1]]),
+      candidate_body_length_mm: null,
+      body_length_mm: null,
+      body_length_confirmed: false,
+      body_length_method: null,
+      bodyPts: null
+    };
+    state.arenas.push(a);
+    state.selectedId = a.id;
+    state.mode = 'idle';
+    state.draftPolygon = [];
+    state.bodyDraft = [];
+    state.bodyTargetId = null;
+    state.drag = null;
+    state.finalConfirm = false;
+    renderAll();
+    status('Polygon created. Drag vertices to edit.');
+  }
+
+  function cancelMode() {
+    if (state.mode === 'idle') return;
+    state.mode = 'idle';
+    state.draftPolygon = [];
+    state.bodyDraft = [];
+    state.bodyTargetId = null;
+    state.drag = null;
+    renderAll();
+    status('Cancelled.');
+  }
+
+  function startBodyDraw() {
+    const a = selectedArena();
+    if (!a) return;
+    state.mode = 'body';
+    state.bodyTargetId = a.id;
+    state.bodyDraft = [];
+    state.drag = null;
+    updateToolbar();
+    updateCursor();
+    renderCanvas();
+    status('Click the first body endpoint on the image.');
+  }
+
+  function applyNumericField(field, raw) {
+    const a = selectedArena();
+    if (!a || !(a.shape === 'circle' || a.shape === 'ellipse')) return;
+    const v = Number(raw);
+    if (!Number.isFinite(v)) {
+      renderAll();
+      return;
+    }
+    const e = a.ellipse;
+    if (field === 'cx') e[0] = v;
+    else if (field === 'cy') e[1] = v;
+    else if (field === 'rx') {
+      e[2] = Math.max(1, Math.abs(v));
+      if (a.shape === 'circle') e[3] = e[2];
+    } else if (field === 'ry') {
+      e[3] = Math.max(1, Math.abs(v));
+      if (a.shape === 'circle') e[2] = e[3];
+    }
+    invalidate(a, true);
+    renderAll();
+    status('Shape updated; body length confirmation reset.');
+  }
+
+  function applyScaleFromInput() {
+    const input = document.getElementById('scale-input');
+    const v = Number(input.value);
+    const newScale = finitePositive(v) ? v : null;
+    state.scale = newScale;
+    let recomputed = false;
+
+    for (const a of state.arenas) {
+      a.candidate_body_length_mm = newScale && a.candidate_body_length_px ?
+        newScale * a.candidate_body_length_px : null;
+      if (a.body_length_method === 'drawn') {
+        recomputeDrawnLength(a);
+        a.body_length_confirmed = false;
+        recomputed = true;
+      } else if (a.body_length_method === 'accepted_suggestion') {
+        a.body_length_mm = a.candidate_body_length_mm;
+        a.body_length_confirmed = false;
+        recomputed = true;
+      }
+    }
+
+    state.finalConfirm = false;
+    finalConfirmEl.checked = false;
+    renderAll();
+    if (recomputed) {
+      status('Scale changed; image-based body lengths were recomputed and need confirmation.');
+    } else {
+      status(newScale == null ? 'Scale cleared.' : 'Scale set.');
+    }
+  }
+
+  function setEnteredMm() {
+    const a = selectedArena();
+    if (!a) return;
+    const input = document.getElementById('mm-input');
+    const v = Number(input && input.value);
+    if (!finitePositive(v)) {
+      status('Enter a finite positive body length in mm.');
+      return;
+    }
+    a.body_length_mm = v;
+    a.body_length_method = 'entered';
+    a.bodyPts = null;
+    invalidate(a);
+    renderAll();
+    status('Entered body length set. Now confirm it for this arena.');
+  }
+
+  function acceptSuggestion() {
+    const a = selectedArena();
+    if (!a) return;
+    if (!finitePositive(a.candidate_body_length_mm)) {
+      status('No suggestion available.');
+      return;
+    }
+    a.body_length_mm = a.candidate_body_length_mm;
+    a.body_length_method = 'accepted_suggestion';
+    a.bodyPts = null;
+    invalidate(a);
+    renderAll();
+    status('Suggestion accepted. Now confirm it for this arena.');
+  }
+
+  function confirmBody() {
+    const a = selectedArena();
+    if (!a) return;
+    if (!finitePositive(a.body_length_mm)) {
+      status('Set a finite positive body length first.');
+      return;
+    }
+    if (!a.body_length_method) a.body_length_method = 'entered';
+    a.body_length_confirmed = true;
+    state.finalConfirm = false;
+    finalConfirmEl.checked = false;
+    renderAll();
+    status('Body length confirmed for ' + a.id + '.');
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!state.img) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const p = eventPt(e);
+
+    if (state.mode === 'polygon') {
+      state.draftPolygon.push([p.x, p.y]);
+      state.finalConfirm = false;
+      updateToolbar();
+      renderCanvas();
+      status('Polygon vertices: ' + state.draftPolygon.length + '. Click more or Finish polygon.');
+      return;
+    }
+
+    if (state.mode === 'body') {
+      const a = state.arenas.find(x => x.id === state.bodyTargetId);
+      if (!a) {
+        state.mode = 'idle';
+        updateToolbar();
+        renderCanvas();
+        return;
+      }
+      state.bodyDraft.push([p.x, p.y]);
+      if (state.bodyDraft.length === 1) {
+        status('Click the second body endpoint.');
+        renderCanvas();
+      } else {
+        a.bodyPts = [state.bodyDraft[0], state.bodyDraft[1]];
+        a.body_length_method = 'drawn';
+        a.body_length_confirmed = false;
+        recomputeDrawnLength(a);
+        invalidate(a);
+        state.mode = 'idle';
+        state.bodyDraft = [];
+        state.bodyTargetId = null;
+        renderAll();
+        status('Body endpoints set. Confirm the body length in the sidebar.');
+      }
+      return;
+    }
+
+    const handle = getSelectedHandle(p.x, p.y);
+    if (handle) {
+      const a = selectedArena();
+      if (a) {
+        state.drag = { kind: handle.kind, index: handle.index, arena: a, last: p };
+        if (canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        updateCursor();
+        renderCanvas();
+        return;
+      }
+    }
+
+    const hit = arenaAt(p.x, p.y);
+    if (hit) {
+      state.selectedId = hit.id;
+      state.drag = { kind: 'move', arena: hit, last: p };
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      renderAll();
+      return;
+    }
+
+    state.selectedId = null;
+    state.drag = null;
+    renderAll();
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!state.drag) return;
+    e.preventDefault();
+    const d = state.drag;
+    const a = d.arena;
+    if (!a || !state.arenas.includes(a)) {
+      state.drag = null;
+      return;
+    }
+    const p = eventPt(e);
+    const dx = p.x - d.last.x;
+    const dy = p.y - d.last.y;
+
+    if (d.kind === 'move') {
+      if (a.shape === 'polygon') {
+        a.vertices = a.vertices.map(v => [v[0] + dx, v[1] + dy]);
+      } else {
+        a.ellipse[0] += dx;
+        a.ellipse[1] += dy;
+      }
+      invalidate(a, true);
+    } else if (d.kind === 'ellipse-center') {
+      a.ellipse[0] += dx;
+      a.ellipse[1] += dy;
+      invalidate(a, true);
+    } else if (d.kind === 'vertex') {
+      a.vertices[d.index] = [p.x, p.y];
+      invalidate(a, true);
+    } else if (d.kind.indexOf('ellipse-') === 0) {
+      const e = a.ellipse;
+      const cx = e[0];
+      const cy = e[1];
+      if (a.shape === 'circle') {
+        const r = Math.max(1, Math.hypot(p.x - cx, p.y - cy));
+        e[2] = r;
+        e[3] = r;
+      } else {
+        if (d.kind === 'ellipse-right') e[2] = Math.max(1, p.x - cx);
+        else if (d.kind === 'ellipse-left') e[2] = Math.max(1, cx - p.x);
+        else if (d.kind === 'ellipse-bottom') e[3] = Math.max(1, p.y - cy);
+        else if (d.kind === 'ellipse-top') e[3] = Math.max(1, cy - p.y);
+      }
+      invalidate(a, true);
+    } else if (d.kind === 'body') {
+      a.bodyPts[d.index] = [p.x, p.y];
+      a.body_length_method = 'drawn';
+      a.body_length_confirmed = false;
+      recomputeDrawnLength(a);
+      invalidate(a);
+    }
+
+    d.last = p;
+    renderCanvas();
+  });
+
+  function endDrag() {
+    if (!state.drag) return;
+    state.drag = null;
+    renderAll();
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  sidebar.addEventListener('click', e => {
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    const action = el.dataset.action;
+    const id = el.dataset.id;
+
+    if (action === 'select') {
+      state.selectedId = id;
+      state.drag = null;
+      renderAll();
+    } else if (action === 'delete') {
+      if (id) deleteArena(id);
+    } else if (action === 'draw-body') {
+      startBodyDraw();
+    } else if (action === 'set-mm') {
+      setEnteredMm();
+    } else if (action === 'accept-suggestion') {
+      acceptSuggestion();
+    } else if (action === 'confirm-body') {
+      confirmBody();
+    }
+  });
+
+  sidebar.addEventListener('change', e => {
+    if (e.target.id === 'scale-input') {
+      applyScaleFromInput();
+      return;
+    }
+    const field = e.target.dataset.field;
+    if (field) applyNumericField(field, e.target.value);
+  });
+
+  sidebar.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    if (e.target.id === 'mm-input') {
+      e.preventDefault();
+      setEnteredMm();
+    } else if (e.target.id === 'scale-input' || e.target.dataset.field) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+
+  finalConfirmEl.addEventListener('change', () => {
+    state.finalConfirm = finalConfirmEl.checked;
+    updateFinal();
+  });
+
+  document.getElementById('new-circle').addEventListener('click', () => createEllipse('circle'));
+  document.getElementById('new-ellipse').addEventListener('click', () => createEllipse('ellipse'));
+  document.getElementById('new-polygon').addEventListener('click', startPolygon);
+  finishBtn.addEventListener('click', finishPolygon);
+  cancelBtn.addEventListener('click', cancelMode);
+  deleteBtn.addEventListener('click', () => {
+    const a = selectedArena();
+    if (a) deleteArena(a.id);
+  });
+
+  document.getElementById('reset').addEventListener('click', () => {
+    if (!window.confirm('Reset all arenas and confirmations to the input state?')) return;
+    resetEditor();
+    fitZoom();
+    status('Reset to input state.');
+  });
+
+  document.getElementById('zoom-out').addEventListener('click', () => setZoom(state.zoom / 1.25));
+  document.getElementById('zoom-in').addEventListener('click', () => setZoom(state.zoom * 1.25));
+  document.getElementById('fit').addEventListener('click', fitZoom);
+
+  window.addEventListener('keydown', e => {
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+    if (e.key === 'Escape') {
+      if (state.mode !== 'idle') {
+        e.preventDefault();
+        cancelMode();
+      }
+    } else if (!typing && (e.key === 'Delete' || e.key === 'Backspace')) {
+      const a = selectedArena();
+      if (a) {
+        e.preventDefault();
+        deleteArena(a.id);
+      }
+    }
+  });
+
+  function buildOutput() {
+    return {
+      schema: 'flatworm-motion.confirmed-arenas.v1',
+      confirmed: true,
+      width: state.width,
+      height: state.height,
+      source_sha256: state.source_sha256,
+      scale_mm_per_px: state.scale,
+      arenas: state.arenas.map(a => ({
+        id: a.id,
+        shape: a.shape,
+        ellipse: a.shape === 'polygon'
+          ? null
+          : [a.ellipse[0], a.ellipse[1], a.ellipse[2], a.ellipse[3]],
+        vertices: a.shape === 'polygon'
+          ? a.vertices.map(v => [v[0], v[1]])
+          : [],
+        body_length_mm: a.body_length_mm,
+        body_length_confirmed: true,
+        body_length_method: a.body_length_method
+      }))
+    };
+  }
+
+  downloadBtn.addEventListener('click', () => {
+    updateFinal();
+    if (downloadBtn.disabled) {
+      status('Confirm all arena body lengths and final confirmation first.');
+      return;
+    }
+
+    const output = buildOutput();
+    const blob = new Blob([JSON.stringify(output, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const name = state.outputName || 'arenas.json';
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status('Downloaded ' + name + '.');
+  });
+
+  function boot() {
+    const img = new Image();
+    img.onload = () => {
+      state.img = img;
+      if (!state.width) state.width = img.naturalWidth;
+      if (!state.height) state.height = img.naturalHeight;
+      resetEditor();
+      fitZoom();
+      status('Image loaded. Select or create an arena.');
+    };
+    img.onerror = () => status('Could not load image.');
+    img.src = String(INPUT.image || '');
+    if (INPUT.body_image) {
+      const button=document.getElementById('body-frame');
+      let alternate=false;
+      button.hidden=false;
+      button.onclick=()=>{
+        alternate=!alternate;
+        const view=new Image();
+        view.onload=()=>{state.img=view;renderCanvas();};
+        view.src=alternate ? INPUT.body_image : INPUT.image;
+        button.textContent=alternate ? 'Show first frame' : 'Show body frame';
+      };
+    }
+    if (INPUT.note) window.setTimeout(()=>status(INPUT.note+' Add arenas manually.'),300);
+
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+example-results/
+clips/
+qc-*/
+project.yaml
+*.MOV
+*.mov
+*.mp4
+!examples/synthetic/DSC_demo.MOV
+!annotate/left.mp4
+!annotate/right.mp4

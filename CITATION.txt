@@ -1,0 +1,2 @@
+Nutus: measuring position and projected shape in freshwater flatworms. Local software candidate 0.2.2rc2 (2026). No DOI or approved software citation is assigned to this candidate.
+Measurement kernel and the unchanged frozen study models derive from the archived flatworm-motion 0.2.0 distribution.

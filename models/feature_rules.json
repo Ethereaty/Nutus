@@ -1,0 +1,67 @@
+{
+  "grid": {
+    "curl": {
+      "thresholds": [
+        120,
+        150,
+        180
+      ],
+      "turn_share": 0.75
+    },
+    "sideStand": {
+      "thresholds": [
+        0.6,
+        0.75,
+        0.9
+      ],
+      "ratio_max": 0.85
+    },
+    "window_rules": [
+      "any",
+      "consecutive",
+      "fraction20"
+    ],
+    "fraction_cutoff": 0.2,
+    "localMotion": [
+      "ssim_p95_median",
+      "ssim_p95_max",
+      "iou_loss_median",
+      "area_log_speed_median"
+    ],
+    "local_cutpoints": "ascending midpoints of sorted unique training values; positive >= cutpoint",
+    "tie_break": [
+      "higher coverage",
+      "simpler rule: any, consecutive, fraction20; local equal; contraction single before joint; writhing equal",
+      "earlier grid order: threshold then window rule; local feature then ascending midpoint; contraction threshold then single/joint; writhing listed order"
+    ],
+    "contraction": {
+      "thresholds": [
+        0.1,
+        0.2,
+        0.3
+      ],
+      "ratio_rise_min_points": [
+        null,
+        2
+      ]
+    },
+    "writhing": [
+      {
+        "feature": "ssim_peak_count",
+        "cut": 2
+      },
+      {
+        "feature": "ssim_reversal_count",
+        "cut": 2
+      },
+      {
+        "feature": "ssim_reversal_count",
+        "cut": 3
+      },
+      {
+        "feature": "bend_reversal_count",
+        "cut": 2
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "feature": "length_drop_max",
+  "cut": 0.1,
+  "method": "ge_with_ratio_rise",
+  "ratio_rise_min_points": 2
+}

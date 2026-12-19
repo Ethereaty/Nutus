@@ -1,0 +1,14 @@
+# Copy to project.yaml. Paths are relative to the YAML file.
+video_dir: examples/synthetic
+output_dir: example-results
+track:
+  expected_arenas: 2
+  mm_per_px: 0.01
+  arenas: examples/synthetic/arenas.json
+  background: examples/synthetic/background.npy
+  rings:
+    - examples/synthetic/ring_L.npz
+    - examples/synthetic/ring_R.npz
+window:
+  window_seconds: 2.97
+window_starts: [46]

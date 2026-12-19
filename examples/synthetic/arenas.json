@@ -1,0 +1,38 @@
+{
+  "schema": "flatworm-motion.confirmed-arenas.v1",
+  "confirmed": true,
+  "width": 1920,
+  "height": 960,
+  "source_sha256": "7e0a0900fa4bca74d1eaca254668720c08b8071c1f6676a251dfe24e2e3a00a3",
+  "scale_mm_per_px": 0.01,
+  "arenas": [
+    {
+      "id": "arena_01",
+      "shape": "circle",
+      "ellipse": [
+        480,
+        480,
+        425,
+        425
+      ],
+      "vertices": [],
+      "body_length_mm": 2.955,
+      "body_length_confirmed": true,
+      "body_length_method": "entered"
+    },
+    {
+      "id": "arena_02",
+      "shape": "circle",
+      "ellipse": [
+        1440,
+        480,
+        425,
+        425
+      ],
+      "vertices": [],
+      "body_length_mm": 2.955,
+      "body_length_confirmed": true,
+      "body_length_method": "entered"
+    }
+  ]
+}

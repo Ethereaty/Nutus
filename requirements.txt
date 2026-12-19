@@ -1,0 +1,7 @@
+numpy>=2.3,<3
+scipy>=1.16,<2
+scikit-image>=0.25,<1
+scikit-learn>=1.8,<2
+opencv-python-headless>=4.11,<6
+av>=19.0.2,<20
+PyYAML>=6,<7

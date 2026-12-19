@@ -1,0 +1,11 @@
+{
+  "family": "gated_or",
+  "features": [
+    "B",
+    "missing_evidence"
+  ],
+  "cuts": [
+    93.3266486603886,
+    197.43199610333812
+  ]
+}
