@@ -4,7 +4,7 @@ Nutus measures movement and body shape in overhead videos of freshwater flatworm
 
 ![A synthetic flatworm bends in place. The blue dot marks its centroid and the graph shows its chord-to-arc ratio over six seconds.](docs/bending.gif)
 
-*The blue dot hardly moves as the body bends.* In frames 46–134 of this [synthetic recording](examples/synthetic/DSC_demo.MOV), the centroid moved just 0.031 mm from start to finish. The chord-to-arc ratio ranged from 0.918 to 0.999. [How the figure was made](docs/figure-notes.md)
+*The blue dot hardly moves as the body bends.* In frames 46–134 of this [synthetic recording](examples/synthetic/DSC_demo.MOV), the centroid ended just 0.031 mm from its starting position. The chord-to-arc ratio ranged from 0.918 to 0.999. [How the figure was made](docs/figure-notes.md)
 
 ## Try it on the two-dish recording
 
@@ -28,6 +28,6 @@ Start with [scale calibration and dish boundaries](docs/guide.md#calibrate-and-c
 
 ## Versions
 
-The current candidate is **0.2.2rc2**. For the study analysis, use **0.2.1** with its matching research archive. The [change log](CHANGELOG.md) describes which measurements can differ between versions.
+This repository contains **0.2.2rc2** and a synthetic demonstration. The study used **0.2.1** with a separate research archive. The demonstration checks that the software runs. It cannot reproduce the animal study results. The [change log](CHANGELOG.md) describes which measurements can differ between versions.
 
 [License](LICENSE) · [Citation](CITATION.txt)
