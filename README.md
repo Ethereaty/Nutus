@@ -1,14 +1,43 @@
-# Nutus
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" width="136" alt="Nutus, a smiling amber flatworm with a motion trail">
+  </picture>
+</p>
 
-Nutus measures movement and body shape in overhead videos of freshwater flatworms. It follows one animal per dish and saves the position, outline and midline for each usable frame.
+<h1 align="center">Nutus</h1>
+<p align="center"><strong>Measuring movement and posture in freshwater flatworms</strong></p>
+<p align="center"><a href="#what-a-speed-trace-can-miss">How it works</a> · <a href="#try-it-on-the-two-dish-recording">Run the example</a> · <a href="docs/guide.md">User guide</a> · <a href="QUICKSTART.zh.md">中文说明</a></p>
+
+A flatworm can bend and straighten without travelling far. Nutus tracks one animal per dish in overhead video, measuring its position, outline and midline frame by frame.
 
 ![A synthetic flatworm bends in place. The blue dot marks its centroid and the graph shows its chord-to-arc ratio over six seconds.](docs/bending.gif)
 
 *The blue dot hardly moves as the body bends.* In frames 46–134 of this [synthetic recording](examples/synthetic/DSC_demo.MOV), the centroid ended just 0.031 mm from its starting position. The chord-to-arc ratio ranged from 0.918 to 0.999. [How the figure was made](docs/figure-notes.md)
 
+## What a speed trace can miss
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/measures-dark.svg">
+    <img src="docs/assets/measures-light.svg" width="900" alt="A centroid path, the difference between two outlines, and the chord and arc of a curved midline">
+  </picture>
+</p>
+
+The **centroid** tracks where the worm goes. Comparing **outlines** between frames reveals movement around that point. Once the animal holds a curl, the outlines may barely change, but the **midline** still shows the bend.
+
+The chart in the animation divides the straight-line distance between the ends of the midline by the distance along it. A straight midline gives a ratio of 1. As the body bends, the ratio falls.
+
 ## Try it on the two-dish recording
 
-Use Python 3.12 in a fresh virtual environment. From the repository root, run
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg">
+    <img src="docs/assets/workflow-light.svg" width="900" alt="Calibrate the scale, confirm the wells, track each animal and inspect the report">
+  </picture>
+</p>
+
+The synthetic example includes the calibration and dish boundaries. Use Python 3.12 in a fresh virtual environment. From the repository root, run
 
 ```sh
 python -m pip install -r requirements-lock.txt

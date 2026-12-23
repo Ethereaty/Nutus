@@ -1,8 +1,43 @@
-# Nutus 0.2.2rc2 快速上手
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" width="136" alt="Nutus, a smiling amber flatworm with a motion trail">
+  </picture>
+</p>
 
-适合固定俯拍、每皿一只动物的录像。先用合成示例确认环境，再在自己的录像上检查皿边、标尺、分割和漏检。请将论文配套的 0.2.1 归档独立保存。
+<h1 align="center">Nutus</h1>
+<p align="center"><strong>从俯拍录像测量淡水扁形动物的运动与姿态</strong></p>
+<p align="center"><a href="#跑通示例">跑通示例</a> · <a href="能力与使用边界.md">测量边界</a> · <a href="README.md">English</a></p>
+
+涡虫在原地弯曲、伸直，身体中心却可能几乎没动。Nutus 逐帧追踪每个培养皿中的一只动物，记录它的位置、轮廓和中线。
+
+![合成示例中，涡虫在原地弯曲，蓝点标出形心，曲线显示弦弧比。](docs/bending.gif)
+
+看蓝点和下方的曲线。在这段[合成录像](docs/figure-notes.md)的第 46 至 134 帧，形心起点和终点只相距 0.031 毫米，弦弧比却在 0.918 至 0.999 之间变化。
+
+## 速度曲线会漏掉什么
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/measures-dark.svg">
+    <img src="docs/assets/measures-light.svg" width="900" alt="A centroid path, the difference between two outlines, and the chord and arc of a curved midline">
+  </picture>
+</p>
+
+形心轨迹告诉我们涡虫去了哪里。对比相邻帧的轮廓，可以看到身体局部的动作。等它蜷住不动，轮廓的变化也小了，这时还能从中线看出它弯曲的程度。
+
+把中线两端的直线距离除以沿中线量出的长度，就得到动图里的弦弧比。中线笔直时，这个值为 1。身体弯曲时，它会变小。
 
 ## 跑通示例
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg">
+    <img src="docs/assets/workflow-light.svg" width="900" alt="Calibrate the scale, confirm the wells, track each animal and inspect the report">
+  </picture>
+</p>
+
+公开候选版 0.2.2rc2 附带合成双皿录像，已配好标尺和皿边。这个示例用于检查软件运行情况。研究使用的是 0.2.1 及独立归档，合成示例无法复现动物实验结果。
 
 在解压目录中使用 Python 3.12。macOS 或 Linux 可以运行以下命令。Windows 可将首行的 python3.12 换成 py -3.12，后续解释器换成 .venv\Scripts\python.exe。
 
