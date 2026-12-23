@@ -25,6 +25,29 @@ def positive(value, name):
     return float(value)
 
 
+def simple_polygon(vertices):
+    """Reject folded edges, self-intersections and non-adjacent touching edges."""
+    points = vertices.tolist()
+    edges = list(zip(points, points[1:] + points[:1]))
+
+    def cross(a, b, c):
+        return (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])
+
+    for i, (a, b) in enumerate(edges):
+        if cross(points[i-1], a, b) == 0:
+            return False
+        for j in range(i+2, len(edges)):
+            if i == 0 and j == len(edges)-1:
+                continue
+            c, d = edges[j]
+            if any(max(a[k], b[k]) < min(c[k], d[k]) or
+                   max(c[k], d[k]) < min(a[k], b[k]) for k in (0, 1)):
+                continue
+            if cross(a,b,c)*cross(a,b,d) <= 0 and cross(c,d,a)*cross(c,d,b) <= 0:
+                return False
+    return True
+
+
 def read_arenas(path, source, expected=None):
     data=json.loads(path.read_text(encoding="utf-8"))
     if (not isinstance(data,dict) or data.get("schema")!=SCHEMA or data.get("confirmed") is not True):
@@ -63,9 +86,9 @@ def read_arenas(path, source, expected=None):
             vertices=np.asarray(item.get("vertices"),dtype=float)
             if (vertices.ndim!=2 or vertices.shape[1]!=2 or len(vertices)<3
                 or not np.isfinite(vertices).all() or len(np.unique(vertices,axis=0))!=len(vertices)
-                or not cv2.isContourConvex(vertices.astype(np.float32))
+                or not simple_polygon(vertices)
                 or cv2.contourArea(vertices.astype(np.float32))<=0):
-                raise ValueError(f"Arena {name} needs a simple convex boundary with at least three points.")
+                raise ValueError(f"Arena {name} needs a simple non-crossing boundary with at least three points.")
             low,high=vertices.min(axis=0),vertices.max(axis=0)
             ellipse=np.r_[(low+high)/2,(high-low)/2].tolist()
             vertices=vertices.tolist()
@@ -143,7 +166,10 @@ def make_page(args):
         background=np.load(args.background,allow_pickle=False)
         if background.shape!=(source.height,source.width):
             raise ValueError("The background must match the recording dimensions.")
-    if args.geometry:
+    if getattr(args,"manual",False):
+        arenas=[]
+        note="Add one region per animal. Mix shapes as needed and leave space between regions."
+    elif args.geometry:
         arenas=supplied_geometry(args.geometry,source.width,source.height)
     else:
         try:

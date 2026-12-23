@@ -53,6 +53,21 @@ python3.12 -m venv .venv
 
 ## 处理新录像
 
+同一段录像可以拍一只、两只或更多只。每只需要一个独立、不重叠的活动区域。区域应覆盖它能到达的范围。同一区域内多只动物相遇时，软件无法区分个体。
+
+```sh
+python nutus.py confirm --video animal.mov --manual --out confirm.html
+```
+
+用浏览器打开 `confirm.html`，按需反复添加区域。圆形和椭圆可拖动中心和边缘。矩形（New rectangle）点两个对角即可。沿不规则边界依次点选顶点后按 Finish polygon，允许内凹，边不能交叉。矩形保存为四边形。去掉 `--manual` 可从自动建议开始。
+
+填写标尺，逐区确认典型体长，勾选最终确认并下载 `arenas.json`，放到工作目录后运行下方命令。无需预填数量。多边形不提供圆皿贴壁比例。
+
+```sh
+python nutus.py track --video animal.mov --arenas arenas.json --out clips/animal
+```
+
+
 1. 按 [英文说明](docs/guide.md) 标定并确认每个皿。用同一成像平面的已知距离，记录毫米每像素。不要套用示例标尺或背景。
 2. 优先使用对齐的湿空皿背景。长期静止或贴壁会使录像估计的背景吸收虫体。先抽查原片再决定能否使用。
 3. 运行 track 和 report_track.py，按皿核查低覆盖、连续短轮廓和贴边情况。length_mm 表示惯性椭圆长轴。补救位置不产生轮廓。快速模式只用于探索。

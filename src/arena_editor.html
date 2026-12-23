@@ -48,13 +48,14 @@
 <body>
 <div id="app">
   <header>
-    <h1>Arena Editor</h1>
+    <h1>Arenas · <span id="count">0</span></h1>
     <div id="status">Loading image…</div>
   </header>
 
   <div id="toolbar">
     <button id="new-circle">New circle</button>
     <button id="new-ellipse">New ellipse</button>
+    <button id="new-rectangle">New rectangle</button>
     <button id="new-polygon">New polygon</button>
     <button id="finish-polygon" disabled>Finish polygon</button>
     <button id="cancel-mode" disabled>Cancel</button>
@@ -309,7 +310,7 @@ const INPUT = __ARENA_EDITOR_INPUT__;
     ctx.drawImage(state.img, 0, 0, state.width, state.height);
 
     for (const a of state.arenas) drawArena(a, a.id === state.selectedId);
-    if (state.mode === 'polygon') drawDraftPolygon();
+    if (['polygon','rectangle'].includes(state.mode)) drawDraftPolygon();
     if (state.mode === 'body' && state.bodyDraft.length) drawBodyDraft();
   }
 
@@ -526,7 +527,7 @@ const INPUT = __ARENA_EDITOR_INPUT__;
   }
 
   function updateCursor() {
-    canvas.style.cursor = (state.mode === 'polygon' || state.mode === 'body')
+    canvas.style.cursor = (state.mode !== 'idle')
       ? 'crosshair'
       : (state.drag ? 'grabbing' : 'default');
   }
@@ -536,6 +537,7 @@ const INPUT = __ARENA_EDITOR_INPUT__;
   }
 
   function updateToolbar() {
+    document.getElementById('count').textContent = state.arenas.length;
     deleteBtn.disabled = !selectedArena();
     finishBtn.disabled = !(state.mode === 'polygon' && state.draftPolygon.length >= 3);
     cancelBtn.disabled = state.mode === 'idle';
@@ -545,6 +547,10 @@ const INPUT = __ARENA_EDITOR_INPUT__;
   function geometryError() {
     const cross = (a, b, p) => (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
     const inside = ([x, y]) => x >= 0 && x < state.width && y >= 0 && y < state.height;
+    const intersects = (a,b,c,d) => [0,1].every(k =>
+      Math.max(a[k],b[k]) >= Math.min(c[k],d[k]) &&
+      Math.max(c[k],d[k]) >= Math.min(a[k],b[k])) &&
+      cross(a,b,c)*cross(a,b,d)<=0 && cross(c,d,a)*cross(c,d,b)<=0;
     const outlines = [];
     for (const a of state.arenas) {
       let points;
@@ -552,12 +558,12 @@ const INPUT = __ARENA_EDITOR_INPUT__;
         points = a.vertices;
         if (points.length < 3 || new Set(points.map(p => p.join(','))).size !== points.length)
           return a.id + ' needs at least three distinct vertices.';
-        const direction = Math.sign(cross(points[0], points[1], points[2]));
-        if (!direction || points.some((p, i) => {
-          const next = points[(i+1)%points.length];
-          return points.some((q, j) => j !== i && j !== (i+1)%points.length &&
-            direction*cross(p, next, q) <= 0);
-        })) return a.id + ' needs a convex polygon with ordered vertices.';
+        if (points.some((p,i) => {
+          const n = points.length, q = points[(i+1)%n];
+          if (!cross(points[(i+n-1)%n],p,q)) return true;
+          return points.some((r,j) => j>i+1 && !(i===0 && j===n-1) &&
+            intersects(p,q,r,points[(j+1)%n]));
+        })) return a.id + ' has crossing edges or a redundant vertex.';
       } else {
         const [x, y, rx, ry] = a.ellipse;
         if (![rx, ry].every(finitePositive) || !inside([x-rx, y-ry]) || !inside([x+rx, y+ry]))
@@ -569,13 +575,10 @@ const INPUT = __ARENA_EDITOR_INPUT__;
       }
       if (!points.every(inside)) return a.id + ' must fit inside the first image.';
       for (const [otherId, other] of outlines) {
-        const separated = (polygon, comparison) => polygon.some((p, i) => {
-          const next = polygon[(i+1)%polygon.length];
-          const side = Math.sign(cross(p, next, polygon[(i+2)%polygon.length]));
-          const edge = Math.hypot(next[0]-p[0], next[1]-p[1]);
-          return comparison.every(q => side*cross(p, next, q) <= edge);
-        });
-        if (!separated(points, other) && !separated(other, points))
+        if (points.some((p,i) => other.some((q,j) =>
+            intersects(p,points[(i+1)%points.length],q,other[(j+1)%other.length]))) ||
+            pointInPolygon({vertices:points}, ...other[0]) ||
+            pointInPolygon({vertices:other}, ...points[0]))
           return a.id + ' overlaps ' + otherId + '. Adjust their boundaries.';
       }
       outlines.push([a.id, points]);
@@ -589,7 +592,7 @@ const INPUT = __ARENA_EDITOR_INPUT__;
       a.body_length_confirmed &&
       ['drawn', 'entered', 'accepted_suggestion'].includes(a.body_length_method)
     );
-    let hint = !state.arenas.length ? 'Add at least one arena.' :
+    let hint = state.mode !== 'idle' ? 'Finish or cancel the current drawing.' : !state.arenas.length ? 'Add at least one arena.' :
       !finitePositive(state.scale) ? 'Enter a calibrated scale before exporting.' : geometryError();
     if (!hint && !allConfirmed) {
       const need = state.arenas.filter(a =>
@@ -938,6 +941,23 @@ const INPUT = __ARENA_EDITOR_INPUT__;
     e.preventDefault();
     const p = eventPt(e);
 
+    if (state.mode === 'rectangle') {
+      if (!state.draftPolygon.length) {
+        state.draftPolygon.push([p.x,p.y]);
+        renderCanvas();
+        status('Click the opposite corner.');
+        return;
+      }
+      const [[x,y]] = state.draftPolygon;
+      if (Math.abs(x-p.x)<1 || Math.abs(y-p.y)<1) {
+        status('Choose a different opposite corner.');
+        return;
+      }
+      state.draftPolygon.push([p.x,y],[p.x,p.y],[x,p.y]);
+      state.mode = 'polygon';
+      finishPolygon();
+      return;
+    }
     if (state.mode === 'polygon') {
       state.draftPolygon.push([p.x, p.y]);
       state.finalConfirm = false;
@@ -1117,6 +1137,12 @@ const INPUT = __ARENA_EDITOR_INPUT__;
 
   document.getElementById('new-circle').addEventListener('click', () => createEllipse('circle'));
   document.getElementById('new-ellipse').addEventListener('click', () => createEllipse('ellipse'));
+  document.getElementById('new-rectangle').addEventListener('click', () => {
+    startPolygon();
+    state.mode = 'rectangle';
+    updateToolbar();
+    status('Click two opposite corners. Drag individual vertices afterwards to adjust.');
+  });
   document.getElementById('new-polygon').addEventListener('click', startPolygon);
   finishBtn.addEventListener('click', finishPolygon);
   cancelBtn.addEventListener('click', cancelMode);

@@ -25,13 +25,13 @@ For regression tests, run `python -m unittest discover -s tests -v` and `python 
 
 ```sh
 python nutus.py calibrate --input blank.mov --frame 0 --method line --out calibration.json
-python nutus.py confirm --video animal.mov --calibration calibration.json --expected-arenas 4 --body-frame 150 --out confirm.html
+python nutus.py confirm --video animal.mov --calibration calibration.json --manual --out confirm.html
 ```
 
 - In line mode, select two endpoints, enter their real length in millimeters and add further lines as needed. The mean of the valid line scales is used, with each line's deviation retained. The window has zoom and undo. Use `--points` and `--length-mm` for noninteractive input.
 - For a dish with a known inner diameter, use `--method dish --diameter-mm 60` and mark three or more rim points. Use `--method checkerboard --grid 9 6 --square-mm 1` for a flat target with nine by six inner corners and 1 mm squares. Keep the calibration target in the animal's imaging plane.
 - Use `--calibration calibration.json` or `--mm-per-px`. When both scales are supplied, the calibration file takes precedence and a difference above 2% generates a warning. Keep the calibration overlay PNG next to its JSON for batch reports.
-- Open `confirm.html` locally. Inspect the suggested arena boundaries on the first frame. Drag, resize or replace circular, elliptical or convex polygon boundaries as needed. With `--body-frame`, switch to a later frame to draw along a visible animal. Set the calibrated scale in millimeters per pixel, then enter a typical body length, draw a line, or explicitly accept a suggestion from `--suggest-body-length`. Confirm each arena and download `arenas.json`.
+- Open `confirm.html` locally. Add one non-overlapping region per animal, with no preset count. Omit `--manual` to start with automatic proposals. Drag circle or ellipse handles, click two opposite corners for a rectangle, or click successive vertices and choose Finish polygon. Concave outlines are allowed. Avoid crossings and leave a gap between regions. Rectangles are saved as four-vertex polygons. Polygon tracking uses the portable profile without elliptical wall contact fractions. Use the exported ID in place of `arena_01` below. With `--body-frame`, switch to a later frame to draw along a visible animal. Set the calibrated scale in millimeters per pixel, then enter a typical body length, draw a line, or explicitly accept a suggestion from `--suggest-body-length`. Confirm each arena and download `arenas.json`.
 - Supply an aligned wet blank as a native-size 2-D array in the 10-bit luma scale. `python make_background.py --video blank.mov --frame 0 --out background.npy` exports one such frame. The command accepts 8-bit H.264, ProRes and image sequences and converts the selected frame to the internal 0–1023 luma scale. Pass `--sequence-fps` for an image sequence. Record a wet blank when animals spend much of the session stationary or against the rim. With no blank, the tracker estimates background from opening frames and issues a warning in the terminal and batch report.
 
 ### If the suggested outlines do not match the wells
@@ -43,7 +43,7 @@ With the real wells outlined, switch to **Show body frame** if available. Select
 ## Analyze a recording
 
 ```sh
-python nutus.py track --video animal.mov --arenas arenas.json --expected-arenas 4 --out clips/animal
+python nutus.py track --video animal.mov --arenas arenas.json --out clips/animal
 python nutus.py window --clips clips --clip animal --arena arena_01 --video animal.mov --first 46 --out window.json
 python nutus.py axes --clips clips --clip animal --arena arena_01 --out axes.npz
 ```

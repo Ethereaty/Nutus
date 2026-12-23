@@ -51,6 +51,8 @@ For the underlying numbers, see `example-results/DSC_demo/measurements.csv`. A b
 
 ## Using your own recordings
 
+For one animal or several, run `python nutus.py confirm --video animal.mov --manual --out confirm.html`. Open the page and add one separate region per animal. Mix circles, ellipses, rectangles and simple polygons, including concave outlines. Animals sharing a region cannot be tracked individually.
+
 Start with [scale calibration and dish boundaries](docs/guide.md#calibrate-and-choose-the-arenas). Pay particular attention to animals near the rim. A position can still be usable when the outline is too uncertain to measure shape.
 
 [User guide](docs/guide.md) · [Measurement limits](CAPABILITIES.md) · [中文说明](QUICKSTART.zh.md)
