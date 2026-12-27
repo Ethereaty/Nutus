@@ -1,61 +1,61 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>涡虫体段路径盲描</title>
+<title>Blind midline tracing</title>
 <script src="data.js"></script>
 <style>
   *{box-sizing:border-box}
   html,body{height:100%}
   body{
-    margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-    font-size:14px;line-height:1.5;color:#1f2530;background:#f3f5f8;
+    margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    font-size:14px;line-height:1.5;color:#393838;background:#efede8;
     display:flex;flex-direction:column;overflow:hidden;
   }
   header{
     display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-    padding:8px 14px;background:#fff;border-bottom:1px solid #dde2ea;
+    padding:8px 14px;background:#fff;border-bottom:1px solid #e1ded8;
     box-shadow:0 1px 2px rgba(16,24,40,.04);flex:0 0 auto;
   }
-  h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.5px;color:#111827}
-  .progress{font-size:12px;color:#5b6577;background:#f1f4f9;border:1px solid #e2e8f0;padding:2px 8px;border-radius:999px}
+  h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.5px;color:#393838}
+  .progress{font-size:12px;color:#696661;background:#f2f0eb;border:1px solid #e2e8f0;padding:2px 8px;border-radius:999px}
   .spacer{flex:1 1 auto}
   .nav{display:flex;gap:6px;flex-wrap:wrap}
   button{
     font:inherit;font-size:13px;line-height:1.2;padding:6px 11px;border-radius:8px;
-    border:1px solid #cfd6e2;background:#fff;color:#1f2530;cursor:pointer;user-select:none;
+    border:1px solid #d2cec7;background:#fff;color:#393838;cursor:pointer;user-select:none;
     transition:background .12s,border-color .12s;
   }
-  button:hover:not(:disabled){background:#eef2f8;border-color:#b9c3d3}
+  button:hover:not(:disabled){background:#f2f0eb;border-color:#ac9f97}
   button:disabled{opacity:.45;cursor:not-allowed}
-  button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
-  button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
-  button.primary:hover:not(:disabled){background:#1d4ed8;border-color:#1d4ed8}
-  button.accent{background:#eef4ff;border-color:#c7d9ff;color:#1d4ed8}
+  button:focus-visible{outline:2px solid #78534e;outline-offset:2px}
+  button.primary{background:#78534e;border-color:#78534e;color:#fff}
+  button.primary:hover:not(:disabled){background:#6c443e;border-color:#6c443e}
+  button.accent{background:#f3eae6;border-color:#d8bdb5;color:#6c443e}
   button.warnBtn{background:#fff7ed;border-color:#fed7aa;color:#b45309}
   button.warnBtn:hover:not(:disabled){background:#ffedd5}
 
   main{flex:1 1 auto;display:flex;min-height:0;min-width:0}
-  .viewer{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0;background:#1b2029}
+  .viewer{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0;background:#292a2c}
   .toolbar{
     display:flex;align-items:center;gap:10px;padding:6px 10px;background:#fff;
-    border-bottom:1px solid #dde2ea;flex-wrap:wrap;flex:0 0 auto;
+    border-bottom:1px solid #e1ded8;flex-wrap:wrap;flex:0 0 auto;
   }
   .zoom{display:flex;align-items:center;gap:4px}
   .zoom button{min-width:32px;padding:4px 8px}
-  .scaleLabel{font-variant-numeric:tabular-nums;font-size:12px;color:#5b6577;min-width:48px;text-align:center}
+  .scaleLabel{font-variant-numeric:tabular-nums;font-size:12px;color:#696661;min-width:48px;text-align:center}
   .tip{font-size:12px;color:#7b8698}
 
   #viewport{
     flex:1 1 auto;min-height:0;overflow:auto;position:relative;
-    padding:12px;background:#1b2029;touch-action:none;overscroll-behavior:contain;cursor:crosshair;
+    padding:12px;background:#292a2c;touch-action:none;overscroll-behavior:contain;cursor:crosshair;
     background-image:
       linear-gradient(45deg,rgba(255,255,255,.025) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.025) 75%),
       linear-gradient(45deg,rgba(255,255,255,.025) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.025) 75%);
     background-size:24px 24px;background-position:0 0,12px 12px;
   }
-  #viewport:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+  #viewport:focus-visible{outline:2px solid #78534e;outline-offset:-2px}
   #stage{width:max-content}
   canvas{
     display:block;
@@ -65,7 +65,7 @@
     box-shadow:0 0 0 1px rgba(255,255,255,.25),0 8px 24px rgba(0,0,0,.45);
   }
 
-  .panel{width:340px;flex:0 0 auto;background:#fff;border-left:1px solid #dde2ea;display:flex;flex-direction:column;min-height:0}
+  .panel{width:340px;flex:0 0 auto;background:#fff;border-left:1px solid #e1ded8;display:flex;flex-direction:column;min-height:0}
   .panelScroll{flex:1 1 auto;min-height:0;overflow:auto;padding:12px 14px}
   .row{display:flex;align-items:flex-start;gap:8px;margin:0 0 8px}
   .label{font-size:12px;color:#6b7484;width:56px;flex:none;padding-top:2px}
@@ -98,15 +98,15 @@
     font-size:12px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;
     border-radius:8px;padding:6px 8px;margin:10px 0 0;
   }
-  .help{margin-top:12px;font-size:12px;color:#5b6577}
-  .help summary{cursor:pointer;color:#2563eb}
+  .help{margin-top:12px;font-size:12px;color:#696661}
+  .help summary{cursor:pointer;color:#78534e}
   .help ul{margin:6px 0 0;padding-left:18px}
   .help code{background:#f2f4f8;padding:0 3px;border-radius:3px;font-size:11px}
   .muted{color:#8a94a6}
 
   .toast{
     position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);
-    background:#111827;color:#fff;font-size:13px;padding:8px 14px;border-radius:10px;
+    background:#393838;color:#fff;font-size:13px;padding:8px 14px;border-radius:10px;
     box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;
     transition:opacity .18s,transform .18s;max-width:min(560px,90vw);z-index:50;text-align:center;
   }
@@ -116,77 +116,82 @@
 
   @media (max-width:880px){
     main{flex-direction:column}
-    .viewer{flex:1 1 auto;min-height:46vh}
-    .panel{width:auto;flex:0 0 auto;max-height:46vh;border-left:0;border-top:1px solid #dde2ea}
+    .viewer{flex:1 1 52%;min-height:0}
+    .panel{width:auto;flex:1 1 48%;min-height:0;border-left:0;border-top:1px solid #e1ded8}
+  }
+  @media (max-height:560px) and (max-width:880px) {
+    body{overflow:auto}
+    main{min-height:660px}
+    .viewer,.panel{flex:1 1 330px}
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>涡虫体段路径盲描</h1>
-  <span class="progress" id="progress" aria-live="polite">加载中…</span>
+  <h1>Blind midline tracing</h1>
+  <span class="progress" id="progress" aria-live="polite">Loading…</span>
   <span class="spacer"></span>
-  <nav class="nav" aria-label="条目导航">
-    <button type="button" id="btnPrev" title="上一条">◀ 上一条</button>
-    <button type="button" id="btnNext" title="保存此条并进入下一条">下一条 ▶</button>
-    <button type="button" id="btnUnfinished" class="accent" title="跳转到第一个未完成的条目">下一个未完成</button>
+  <nav class="nav" aria-label="Task navigation">
+    <button type="button" id="btnPrev" title="Previous">◀ Previous</button>
+    <button type="button" id="btnNext" title="Save and move to the next task">Next ▶</button>
+    <button type="button" id="btnUnfinished" class="accent" title="Go to the first unfinished task">Next unfinished</button>
   </nav>
 </header>
 
 <main>
-  <section class="viewer" aria-label="图像标注区">
+  <section class="viewer" aria-label="Image annotation">
     <div class="toolbar">
-      <div class="zoom" role="group" aria-label="缩放">
-        <button type="button" id="btnZoomOut" title="缩小" aria-label="缩小">−</button>
-        <button type="button" id="btnZoomIn" title="放大" aria-label="放大">+</button>
-        <button type="button" id="btnFit" title="适应窗口">适应</button>
-        <button type="button" id="btnOne" title="100% 像素">1:1</button>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" id="btnZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" id="btnZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" id="btnFit" title="Fit to window">Fit</button>
+        <button type="button" id="btnOne" title="Actual pixels">1:1</button>
         <span class="scaleLabel" id="scaleLabel">100%</span>
       </div>
-      <span class="tip">滚轮 / 双指缩放（以指针为中心）· 拖拽平移 · 点击图像添加点</span>
+      <span class="tip">Scroll or pinch to zoom · Drag to pan · Click to add a point</span>
     </div>
-    <div id="viewport" tabindex="0" aria-label="图像视口">
+    <div id="viewport" tabindex="0" aria-label="Image viewport">
       <div id="stage"><canvas id="canvas"></canvas></div>
     </div>
   </section>
 
-  <aside class="panel" aria-label="标注面板">
+  <aside class="panel" aria-label="Tracing tools">
     <div class="panelScroll">
       <video id="contextVideo" controls playsinline preload="metadata" style="width:100%;background:#151515"></video>
-      <button type="button" onclick="const v=document.getElementById('contextVideo');v.pause();v.currentTime=90*1001/30000">回到目标帧（3.003 秒）</button>
-      <p>先看前后各 3 秒的视频，再在左图按顺序标出经过的体段。重点是交叉处接哪一段。可只描路径，弯折处适当加点，位置不必精确。</p>
-      <div class="row"><span class="label">条目 ID</span><code id="tid" class="idv">—</code></div>
-      <div class="row"><span class="label">状态</span><span id="badge" class="badge badge-draft">草稿</span></div>
-      <div class="row"><span class="label">点数</span><span><b id="pcount">0</b> <span class="muted">个点</span></span></div>
-      <p class="hint" id="hint">请依次点击 足够辨明路径的点。</p>
+      <button type="button" onclick="const v=document.getElementById('contextVideo');v.pause();v.currentTime=90*1001/30000">Return to target frame (3.003 s)</button>
+      <p>Watch three seconds before and after the target frame. Trace the path in order, adding points at bends. Focus on which segment continues through each crossing.</p>
+      <div class="row"><span class="label">Task ID</span><code id="tid" class="idv">—</code></div>
+      <div class="row"><span class="label">Status</span><span id="badge" class="badge badge-draft">Draft</span></div>
+      <div class="row"><span class="label">Count</span><span><b id="pcount">0</b> <span class="muted">points</span></span></div>
+      <p class="hint" id="hint">Add enough points to show the path.</p>
 
-      <p>任选一端，沿可见身体中线点到另一端；交叉处沿同一体段穿过。辨不清走向时选「看不出」。</p>
-      <ol id="plist" class="plist" aria-label="已添加的点"></ol>
+      <p>Start at either end and follow the visible midline. At a crossing, stay on the same segment. Choose Unclear if you cannot tell which way it goes.</p>
+      <ol id="plist" class="plist" aria-label="Added points"></ol>
 
       <div class="actions">
-        <button type="button" id="btnUndo" title="撤销最后一个点">撤销</button>
-        <button type="button" id="btnClear" title="清空当前条目的全部点">清空</button>
-        <button type="button" id="btnUnclear" class="warnBtn">看不出</button>
+        <button type="button" id="btnUndo" title="Undo the last point">Undo</button>
+        <button type="button" id="btnClear" title="Clear all points in this task">Clear</button>
+        <button type="button" id="btnUnclear" class="warnBtn">Unclear</button>
       </div>
 
       <hr>
 
       <div class="io">
-        <button type="button" id="btnExport">导出 CSV</button>
-        <button type="button" id="btnImport">导入 CSV</button>
+        <button type="button" id="btnExport">Export CSV</button>
+        <button type="button" id="btnImport">Import CSV</button>
         <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
       </div>
 
-      <p class="note" id="storageNote" hidden>本地存储不可用：刷新会丢失进度，请及时导出 CSV。</p>
+      <p class="note" id="storageNote" hidden>Local storage is unavailable. Export a CSV before refreshing to keep your work.</p>
 
       <details class="help">
-        <summary>使用说明</summary>
+        <summary>Instructions</summary>
         <ul>
-          <li>按顺序点击 足够辨明路径的点，点序以编号显示；坐标为原图裁剪像素坐标。</li>
-          <li>滚轮或双指缩放，拖拽平移；缩放以指针位置为锚点。</li>
-          <li>描好后点「下一条」即保存为已完成。少于两个点时保留草稿；选「看不出」后直接点下一条。</li>
-          <li>CSV 列：<code>id,status,points</code>；points 为 <code>x:y</code> 以 <code>;</code> 分隔。</li>
-          <li>导入前会完整校验；校验失败不会修改任何已有数据。</li>
+          <li>Points are numbered in click order. Coordinates refer to pixels in the original crop.</li>
+          <li>Scroll or pinch to zoom at the pointer. Drag to pan.</li>
+          <li>Select Next to finish. Fewer than two points leave a draft. If you select Unclear, continue with Next.</li>
+          <li>CSV columns are <code>id,status,points</code>. Encode each point as <code>x:y</code> and separate points with <code>;</code>.</li>
+          <li>The entire file is checked before import. An invalid file leaves existing traces unchanged.</li>
         </ul>
       </details>
     </div>
@@ -199,18 +204,18 @@
 (function () {
   'use strict';
 
-  /* ---------------- 常量 ---------------- */
+  /* ---------------- Constants ---------------- */
   var MIN_POINTS = 2;
   var MAX_POINTS = 200;
   var MIN_SCALE = 0.02;
   var MAX_SCALE = 16;
-  var PAD = 12;                                  // 必须与 #viewport 的 padding 一致
+  var PAD = 12;                                  // Must match the padding on #viewport
   var STORAGE_KEY = 'flatworm-path-v1:' + JSON.stringify((typeof TASKS === 'undefined' ? [] : TASKS).map(t => [t.id, t.image, t.w, t.h]));
   var STATUS_LIST = ['draft', 'done', 'unclear'];
 
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
 
-  /* ---------------- 任务数据 ---------------- */
+  /* ---------------- Task data ---------------- */
   var RAW = (typeof TASKS !== 'undefined' && TASKS && TASKS.length !== undefined) ? TASKS : [];
   var tasks = [];
   if (Object.prototype.toString.call(RAW) === '[object Array]') {
@@ -246,7 +251,7 @@
   };
   var ctx = el.canvas.getContext('2d');
 
-  /* ---------------- 运行时状态 ---------------- */
+  /* ---------------- Runtime state ---------------- */
   var cur = 0;
   var baseW = 0, baseH = 0;
   var scale = 1;
@@ -256,7 +261,7 @@
   var storageWarned = false;
   var toastTimer = null;
 
-  /* ---------------- 提示 ---------------- */
+  /* ---------------- Notifications ---------------- */
   function toast(msg, type) {
     if (!el.toast) return;
     el.toast.textContent = msg;
@@ -271,11 +276,11 @@
     if (el.storageNote) el.storageNote.hidden = false;
     if (!storageWarned) {
       storageWarned = true;
-      toast('本地存储不可用：进度仅保存在内存中，请及时导出 CSV', 'error');
+      toast('Local storage unavailable. Export a CSV before leaving this page.', 'error');
     }
   }
 
-  /* ---------------- 本地存储 ---------------- */
+  /* ---------------- Local storage ---------------- */
   function save() {
     if (!storageOK) return;
     try {
@@ -310,7 +315,7 @@
       for (var i = 0; i < tasks.length; i++) {
         if (!used[i] && tasks[i].id === id) { idx = i; break; }
       }
-      if (idx < 0) return;                     // 重复 id 的同一条目不会串到别的条目上
+      if (idx < 0) return;                     // Keep records with duplicate IDs separate
       used[idx] = true;
       var st = states[idx];
       var s = String(it.status);
@@ -327,7 +332,7 @@
     return (typeof data.cur === 'number' && isFinite(data.cur)) ? data.cur : -1;
   }
 
-  /* ---------------- 画布尺寸与绘制 ---------------- */
+  /* ---------------- Canvas layout and rendering ---------------- */
   function layout() {
     if (!baseW || !baseH) return;
     var cssW = Math.max(1, baseW * scale);
@@ -361,7 +366,7 @@
       try {
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(img, 0, 0, W, H);
-      } catch (e) { /* 忽略绘制异常 */ }
+      } catch (e) { /* Skip drawing errors */ }
     }
 
     if (!baseW || !baseH) return;
@@ -369,7 +374,7 @@
     if (!st || !st.points.length) return;
 
     var kx = W / baseW, ky = H / baseH;
-    var cssScale = Math.max(1e-6, W / (baseW * scale));   // 画布像素 / CSS 像素
+    var cssScale = Math.max(1e-6, W / (baseW * scale));   // Canvas pixels / CSS pixels
     var lw = 1.6 * cssScale;
     var r = 9 * cssScale;
     var fontPx = 11 * cssScale;
@@ -405,7 +410,7 @@
     }
   }
 
-  /* ---------------- 缩放 / 定位 ---------------- */
+  /* ---------------- Zoom and pan ---------------- */
   function fitView() {
     if (!baseW || !baseH) return;
     var vp = el.viewport.getBoundingClientRect();
@@ -447,7 +452,7 @@
     el.viewport.scrollTop = PAD + p.y * scale - vp.height / 2;
   }
 
-  /* ---------------- 数字格式化 ---------------- */
+  /* ---------------- Number formatting ---------------- */
   function fmtNum(n) {
     var s = (Math.round(n * 100) / 100).toFixed(2);
     if (s.indexOf('.') >= 0) {
@@ -457,7 +462,7 @@
     return s === '-0' ? '0' : s;
   }
 
-  /* ---------------- 渲染面板 ---------------- */
+  /* ---------------- Draw the panel ---------------- */
   function renderAll() {
     if (!tasks.length) return;
     var t = tasks[cur];
@@ -467,9 +472,9 @@
     el.pcount.textContent = String(st.points.length);
 
     var map = {
-      draft: ['草稿', 'badge-draft'],
-      done: ['已完成', 'badge-done'],
-      unclear: ['看不出', 'badge-unclear']
+      draft: ['Draft', 'badge-draft'],
+      done: ['Done', 'badge-done'],
+      unclear: ['Unclear', 'badge-unclear']
     };
     var m = map[st.status] || map.draft;
     el.badge.textContent = m[0];
@@ -479,7 +484,7 @@
     if (!st.points.length) {
       var empty = document.createElement('li');
       empty.className = 'emptyPts';
-      empty.textContent = '尚未添加点';
+      empty.textContent = 'No points yet';
       el.plist.appendChild(empty);
     } else {
       st.points.forEach(function (p, i) {
@@ -487,7 +492,7 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'pt';
-        btn.title = '定位到该点';
+        btn.title = 'Locate point';
 
         var idx = document.createElement('span');
         idx.className = 'idx';
@@ -510,11 +515,11 @@
     el.btnUnclear.disabled = false;
 
     if (st.points.length < MIN_POINTS) {
-      el.hint.textContent = '从一端开始，沿同一体段标到另一端。';
+      el.hint.textContent = 'Start at one end and follow the same segment to the other end.';
     } else if (st.points.length >= MAX_POINTS) {
-      el.hint.textContent = '已达上限 ' + MAX_POINTS + ' 个点，可用「撤销」后重新添加。';
+      el.hint.textContent = 'Limit reached. Maximum ' + MAX_POINTS + ' points. Undo a point to place it again.';
     } else {
-      el.hint.textContent = '描好后点「下一条」即保存。';
+      el.hint.textContent = 'Choose Next to save your trace.';
     }
 
     var done = 0, unclear = 0, pend = 0;
@@ -523,10 +528,10 @@
       else if (s.status === 'unclear') unclear++;
       else pend++;
     });
-    el.progress.textContent = '已完成 ' + done + ' · 看不出 ' + unclear + ' · 待标注 ' + pend + ' / 共 ' + states.length;
+    el.progress.textContent = 'Done ' + done + ' · Unclear ' + unclear + ' · Pending ' + pend + ' / Total ' + states.length;
   }
 
-  /* ---------------- 条目切换 ---------------- */
+  /* ---------------- Task navigation ---------------- */
   function setTask(i) {
     if (!tasks.length) return;
     var n = tasks.length;
@@ -551,7 +556,7 @@
     if (!t.image) {
       imgFailed = true;
       renderAll();
-      toast('该条目未提供图片路径', 'error');
+      toast('Missing image path for this task', 'error');
       return;
     }
 
@@ -571,7 +576,7 @@
       imgFailed = true;
       imgLoaded = false;
       renderAll();
-      toast('图片加载失败：' + t.image, 'error');
+      toast('Could not load image: ' + t.image, 'error');
     };
     im.src = t.image;
   }
@@ -585,13 +590,13 @@
         return;
       }
     }
-    toast('没有未完成的条目');
+    toast('All tasks are complete');
   }
 
-  /* ---------------- 点的增删 ---------------- */
+  /* ---------------- Add and remove points ---------------- */
   function addPointAtClient(cx, cy) {
     if (!tasks.length) return;
-    if (!imgLoaded) { toast('图片尚未加载完成'); return; }
+    if (!imgLoaded) { toast('Image is still loading'); return; }
     var rect = el.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     var x = (cx - rect.left) / rect.width * baseW;
@@ -600,7 +605,7 @@
 
     var st = states[cur];
     if (st.points.length >= MAX_POINTS) {
-      toast('最多 ' + MAX_POINTS + ' 个点，请先撤销或清空', 'warn');
+      toast('Maximum ' + MAX_POINTS + ' points. Undo or clear first.', 'warn');
       return;
     }
     var px = clamp(x, 0, baseW-1);
@@ -609,7 +614,7 @@
 
     if (st.status !== 'draft') {
       st.status = 'draft';
-      toast('内容已修改，状态已改回草稿');
+      toast('Edited. Status changed to draft.');
     } else {
       save();
     }
@@ -633,7 +638,7 @@
     if (!tasks.length) return;
     var st = states[cur];
     if (!st.points.length) return;
-    if (!window.confirm('确定清空当前条目的全部点吗？')) return;
+    if (!window.confirm('Clear all points for this task?')) return;
     st.points = [];
     st.status = 'draft';
     draw();
@@ -656,10 +661,10 @@
     states[cur].status = 'unclear';
     renderAll();
     save();
-    toast('已标记为「看不出」');
+    toast('Marked as unclear');
   }
 
-  /* ---------------- 指针交互（平移 / 缩放 / 点击） ---------------- */
+  /* ---------------- Pointer input (pan / zoom / tap) ---------------- */
   var pointers = new Map();
   var panState = null;
   var pinchState = null;
@@ -672,7 +677,7 @@
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!tasks.length) return;
     e.preventDefault();
-    try { el.viewport.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+    try { el.viewport.setPointerCapture(e.pointerId); } catch (err) { /* Ignore */ }
 
     pointers.set(e.pointerId, {
       x: e.clientX, y: e.clientY,
@@ -722,7 +727,7 @@
   function endPointer(e) {
     var p = pointers.get(e.pointerId);
     if (!p) return;
-    try { el.viewport.releasePointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+    try { el.viewport.releasePointerCapture(e.pointerId); } catch (err) { /* Ignore */ }
 
     var wasSingle = pointers.size === 1;
     var dt = now() - p.t;
@@ -740,7 +745,7 @@
       var rest = null;
       pointers.forEach(function (v) { if (!rest) rest = v; });
       if (rest) {
-        rest.moved = true;                       // 双指结束后残留手指不产生点
+        rest.moved = true;                       // Do not add a point when the last finger lifts after a pinch
         panState = { x: rest.x, y: rest.y, sl: el.viewport.scrollLeft, st: el.viewport.scrollTop };
       }
     }
@@ -809,7 +814,7 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-    toast('已导出 ' + tasks.length + ' 条记录（含草稿）');
+    toast('Exported ' + tasks.length + ' records including drafts');
   }
 
   function importCSV(text) {
@@ -817,11 +822,11 @@
     var rows = parseCSV(text).filter(function (r) {
       return r.some(function (f) { return f.trim() !== ''; });
     });
-    if (!rows.length) throw new Error('文件为空');
+    if (!rows.length) throw new Error('The file is empty');
 
     var header = rows[0].map(function (s) { return s.trim().toLowerCase(); });
     if (header.length !== 3 || header[0] !== 'id' || header[1] !== 'status' || header[2] !== 'points') {
-      throw new Error('表头必须为 id,status,points');
+      throw new Error('Expected header: id,status,points');
     }
 
     var usedIdx = {};
@@ -830,28 +835,28 @@
     for (var r = 1; r < rows.length; r++) {
       var row = rows[r];
       var lineNo = r + 1;
-      if (row.length !== 3) throw new Error('第 ' + lineNo + ' 行应为 3 列，实际 ' + row.length + ' 列');
+      if (row.length !== 3) throw new Error('Row ' + lineNo + ' needs 3 columns. Found ' + row.length + ' columns');
 
       var id = row[0].trim();
       var status = row[1].trim().toLowerCase();
       var ptsRaw = row[2].trim();
 
-      if (!id) throw new Error('第 ' + lineNo + ' 行 id 为空');
+      if (!id) throw new Error('Row ' + lineNo + ' has an empty ID');
       if (STATUS_LIST.indexOf(status) < 0) {
-        throw new Error('第 ' + lineNo + ' 行 status 非法：' + row[1].trim());
+        throw new Error('Row ' + lineNo + ' has an invalid status: ' + row[1].trim());
       }
 
       var cands = [];
       for (var i = 0; i < tasks.length; i++) {
         if (tasks[i].id.trim() === id) cands.push(i);
       }
-      if (!cands.length) throw new Error('第 ' + lineNo + ' 行 id 不在任务列表中：' + id);
+      if (!cands.length) throw new Error('Row ' + lineNo + ' has an unknown task ID: ' + id);
 
       var idx = -1;
       for (var c = 0; c < cands.length; c++) {
         if (!usedIdx[cands[c]]) { idx = cands[c]; break; }
       }
-      if (idx < 0) throw new Error("条目 ID 重复："+id);              // 重复 id 的极端情况：覆盖首个匹配项
+      if (idx < 0) throw new Error("Duplicate task ID: "+id);              // Reject duplicate IDs
       usedIdx[idx] = true;
 
       var points = [];
@@ -861,23 +866,23 @@
           var s = parts[k].trim();
           if (!s) continue;
           var m = /^([-+]?\d+(?:\.\d+)?):([-+]?\d+(?:\.\d+)?)$/.exec(s);
-          if (!m) throw new Error('第 ' + lineNo + ' 行坐标格式错误：' + s);
+          if (!m) throw new Error('Row ' + lineNo + ' has an invalid coordinate: ' + s);
           points.push({ x: parseFloat(m[1]), y: parseFloat(m[2]) });
         }
       }
       if (points.length > MAX_POINTS) {
-        throw new Error('第 ' + lineNo + ' 行点数超过 ' + MAX_POINTS);
+        throw new Error('Row ' + lineNo + ' exceeds the point limit of ' + MAX_POINTS);
       }
       if (status === 'done' && (points.length < MIN_POINTS || points.length > MAX_POINTS)) {
-        throw new Error('第 ' + lineNo + ' 行状态为 done，但点数不在 ' + MIN_POINTS + '–' + MAX_POINTS + ' 之间');
+        throw new Error('Row ' + lineNo + ' is marked done but the point count is outside ' + MIN_POINTS + '–' + MAX_POINTS + '.');
       }
-      if (points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>=tasks[idx].w||p.y>=tasks[idx].h)) throw new Error("第 "+lineNo+" 行坐标越出图像");
+      if (points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>=tasks[idx].w||p.y>=tasks[idx].h)) throw new Error("Row "+lineNo+" has coordinates outside the image");
       results.push({ idx: idx, status: status, points: points });
     }
 
-    if (!results.length) throw new Error('没有可导入的数据行');
+    if (!results.length) throw new Error('No rows to import');
 
-    /* 校验全部通过后才应用，避免无效导入造成数据丢失 */
+    /* Apply only after validating all rows */
     results.forEach(function (res) {
       var st = states[res.idx];
       st.status = res.status;
@@ -898,20 +903,20 @@
     reader.onload = function () {
       try {
         var n = importCSV(String(reader.result));
-        toast('导入成功：' + n + ' 条记录');
+        toast('Imported ' + n + ' records');
       } catch (err) {
-        toast('导入失败：' + err.message + '（未修改任何数据）', 'error');
+        toast('Import failed: ' + err.message + ' (no changes made)', 'error');
       }
       input.value = '';
     };
     reader.onerror = function () {
-      toast('读取文件失败（未修改任何数据）', 'error');
+      toast('Could not read the file (no changes made)', 'error');
       input.value = '';
     };
     reader.readAsText(file, 'utf-8');
   }
 
-  /* ---------------- 键盘 ---------------- */
+  /* ---------------- Keyboard ---------------- */
   function onKeyDown(e) {
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
@@ -921,7 +926,7 @@
     }
   }
 
-  /* ---------------- 事件绑定 ---------------- */
+  /* ---------------- Event handlers ---------------- */
   function bindEvents() {
     el.btnPrev.addEventListener('click', function () { setTask(cur - 1); });
     el.btnNext.addEventListener('click', function () { saveBeforeNext(); setTask(cur + 1); });
@@ -953,13 +958,13 @@
     window.addEventListener('resize', function () { draw(); });
   }
 
-  /* ---------------- 启动 ---------------- */
+  /* ---------------- Startup ---------------- */
   function init() {
     bindEvents();
 
     if (!tasks.length) {
-      el.progress.textContent = '未找到任务';
-      el.hint.textContent = '未检测到任务数据：请确认同目录存在 data.js，并在其中定义 const TASKS = [{id, image, w, h}, ...]。';
+      el.progress.textContent = 'No tasks found';
+      el.hint.textContent = 'Check that data.js is in this folder and defines const TASKS = [{id, image, w, h}, ...].';
       el.tid.textContent = '—';
       el.btnPrev.disabled = el.btnNext.disabled = el.btnUnfinished.disabled = true;
       el.btnUndo.disabled = el.btnClear.disabled = true;

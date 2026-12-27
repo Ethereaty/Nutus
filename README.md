@@ -7,13 +7,13 @@
 
 <h1 align="center">Nutus</h1>
 <p align="center"><strong>Measuring movement and posture in freshwater flatworms</strong></p>
-<p align="center"><a href="#nutus-studio">Nutus Studio</a> · <a href="#what-a-speed-trace-can-miss">How it works</a> · <a href="#try-it-on-the-two-dish-recording">Run the example</a> · <a href="docs/guide.md">User guide</a> · <a href="QUICKSTART.zh.md">中文说明</a></p>
+<p align="center"><a href="#nutus-studio">Nutus Studio</a> · <a href="#what-a-speed-trace-can-miss">How it works</a> · <a href="#try-it-on-the-two-dish-recording">Run the example</a> · <a href="docs/guide.md">User guide</a></p>
 
 A flatworm can bend and straighten without travelling far. Nutus tracks one animal per dish in overhead video, measuring its position, outline and midline frame by frame.
 
 ![A synthetic flatworm bends in place. The blue dot marks its centroid and the graph shows its chord-to-arc ratio over six seconds.](docs/bending.gif)
 
-*The blue dot hardly moves as the body bends.* In frames 46–134 of this [synthetic recording](examples/synthetic/DSC_demo.MOV), the centroid ended just 0.031 mm from its starting position. The chord-to-arc ratio ranged from 0.918 to 0.999. [How the figure was made](docs/figure-notes.md)
+*The blue dot hardly moves as the body bends.* In frames 46–134 of this [synthetic recording](examples/synthetic/DSC_demo.MOV), the centroid ended just 0.031 mm from its starting position. The chord-to-arc ratio ranged from 0.918 to 0.999. [Explore the frames](https://ethereaty.github.io/#nutus) · [Figure notes](docs/figure-notes.md)
 
 ## What a speed trace can miss
 
@@ -30,7 +30,7 @@ The chart in the animation divides the straight-line distance between the ends o
 
 ### Does shape help identify curls in animal recordings?
 
-In the [discovery analysis](CAPABILITIES.md), adding shape measurements to motion and image-change features raised ROC AUC from **0.825 to 0.936** across 88 consensus windows from 34 animals. The gain depended on the baseline. With a [stronger baseline](能力与使用边界.md), the interval for the AUC difference included zero. The synthetic example below illustrates the measurements and cannot reproduce the animal study.
+In the [discovery analysis](CAPABILITIES.md), adding shape measurements to motion and image-change features raised ROC AUC from **0.825 to 0.936** across 88 consensus windows from 34 animals. The gain depended on the baseline. With a [stronger baseline](CAPABILITIES.md#comparing-curl-models), the interval for the AUC difference included zero. The synthetic example below illustrates the measurements and cannot reproduce the animal study.
 
 ## Try it on the two-dish recording
 
@@ -71,7 +71,7 @@ For one animal or several, run `python nutus.py confirm --video animal.mov --man
 
 Start with [scale calibration and dish boundaries](docs/guide.md#calibrate-and-choose-the-arenas). Pay particular attention to animals near the rim. A position can still be usable when the outline is too uncertain to measure shape.
 
-[User guide](docs/guide.md) · [Measurement limits](CAPABILITIES.md) · [中文说明](QUICKSTART.zh.md)
+[User guide](docs/guide.md) · [Measurement limits](CAPABILITIES.md) · [Behavior outputs](BEHAVIORS.md)
 
 ## Reuse saved observations
 
