@@ -1,7 +1,77 @@
 'use strict';
 
+// Same 49-segment allocation and shape-preserving cubic as _interpolate in
+// midline_guides.py. The server still validates the path against the actual mask.
+function guideCurve(points) {
+  if (points.length < 3 || points.length > 50) return points;
+  const h = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+  if (h.some((d) => d < 0.5)) return points;
+  const count = h.map(() => 1);
+  for (let extra = 50 - points.length; extra > 0; extra--) {
+    let best = 0;
+    for (let i = 1; i < h.length; i++) if (h[i] / count[i] > h[best] / count[best]) best = i;
+    count[best]++;
+  }
+  function edge(a, b, m, n) {
+    const v = ((2 * a + b) * m - a * n) / (a + b);
+    if (v * m <= 0) return 0;
+    return m * n <= 0 && Math.abs(v) > 3 * Math.abs(m) ? 3 * m : v;
+  }
+  const slopes = [0, 1].map((k) => {
+    const m = h.map((v, i) => (points[i + 1][k] - points[i][k]) / v);
+    return points.map((_, i) => {
+      if (i === 0) return edge(h[0], h[1], m[0], m[1]);
+      if (i === h.length) return edge(h.at(-1), h.at(-2), m.at(-1), m.at(-2));
+      if (m[i - 1] * m[i] <= 0) return 0;
+      const a = 2 * h[i] + h[i - 1],
+        b = h[i] + 2 * h[i - 1];
+      return (a + b) / (a / m[i - 1] + b / m[i]);
+    });
+  });
+  const curve = [];
+  count.forEach((n, i) => {
+    for (let j = 0; j < n; j++) {
+      if (j === 0) {
+        curve.push(points[i]);
+        continue;
+      }
+      const t = j / n,
+        u = 1 - t;
+      curve.push(
+        points[i].map(
+          (v, k) =>
+            u * u * (1 + 2 * t) * v +
+            t * t * (1 + 2 * u) * points[i + 1][k] +
+            h[i] * t * u * (u * slopes[k][i] - t * slopes[k][i + 1]),
+        ),
+      );
+    }
+  });
+  return [...curve, points.at(-1)];
+}
+
+function reviewIndex(rows) {
+  const issues = [],
+    gaps = [];
+  let suggested = 0,
+    unmarked = 0,
+    edited = false;
+  rows.forEach((r, i) => {
+    if (r.points) edited = true;
+    if (r.status === 'suggested') suggested++;
+    if (r.status === 'unmarked') {
+      unmarked++;
+      if (rows[i - 1]?.status !== 'unmarked') gaps.push(i);
+    }
+    if (['review', 'conflict', 'missing'].includes(r.status) || (r.points && !r.axis)) issues.push(i);
+  });
+  return { issues, issueSet: new Set(issues), gaps, suggested, unmarked, edited };
+}
+
 // This editor only changes the per-arena sidecar. All points use source image indices.
 function createTipEditor() {
+  let previousMetric = null,
+    index = null;
   let session = 0,
     data = null,
     writing = false,
@@ -20,6 +90,9 @@ function createTipEditor() {
     'tipUndo',
     'tipRedo',
     'ghostTips',
+    'nextIssue',
+    'checkDirection',
+    'nextGap',
     'keyPrev',
     'keyNext',
     'play',
@@ -74,29 +147,61 @@ function createTipEditor() {
     }
     return idx.map((i) => pts[i]);
   }
+  // Confirmed guided suggestions contain every interior sample. Treat these
+  // as a sampled path, not 48 overlapping handles, until the user edits it.
+  function handlesForFrame() {
+    const controls = data.state.guides[current];
+    return controls?.length === 48 ? null : controls;
+  }
   function draft(fixed) {
     if (!available()) return;
     stop();
     cancel();
-    const pts = fixed ? [$row().points[0], ...(data.state.guides[current] || []), $row().points[1]] : [];
-    draftLine = { fixed, pts: structuredClone(pts), history: [] };
+    const r = $row();
+    const manual = handlesForFrame();
+    let pts = [];
+    if (fixed) {
+      if (manual) pts = [r.points[0], ...manual, r.points[1]];
+      else if (r.axis) {
+        // Use source-pixel tolerance so that zooming never changes a keyframe.
+        pts = simplify(r.axis, Math.max(0.7, r.arc_px * 0.004));
+        if (pts.length === 2) pts.splice(1, 0, r.axis[Math.floor(r.axis.length / 2)]);
+      } else pts = r.points;
+    }
+    draftLine = { fixed, pts: structuredClone(pts), selected: -1, history: [], redo: [] };
     $('image').style.cursor = 'crosshair';
     $('showAxis').checked = true;
+    draw();
+  }
+  function snapshotLine() {
+    const { fixed, pts, selected } = draftLine;
+    return { fixed, pts: structuredClone(pts), selected };
+  }
+  function recordLine(before) {
+    draftLine.history.push(before);
+    draftLine.redo = [];
+  }
+  function restoreLine(from, to) {
+    if (!draftLine || !draftLine[from].length || dragNode) return;
+    draftLine[to].push(snapshotLine());
+    Object.assign(draftLine, draftLine[from].pop());
     draw();
   }
   function beginPoint(p) {
     const d = draftLine,
       points = d.pts;
-    d.history.push({ fixed: d.fixed, pts: structuredClone(points) });
+    const before = snapshotLine();
     const near = points.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) * factor());
     const idx = near.indexOf(Math.min(...near));
     if (idx !== -1 && near[idx] <= 10) {
-      dragNode = { index: idx };
+      d.selected = idx;
+      dragNode = { index: idx, before, delta: points[idx].map((v, j) => v - p[j]) };
+      draw();
       return;
     }
     if (points.length >= 50) {
       toast('A guide can contain up to 50 points.');
-      d.history.pop();
+
       return;
     }
     if (d.fixed) {
@@ -108,9 +213,18 @@ function createTipEditor() {
       points.push(p);
       dragNode = points.length === 1 ? { ink: true } : { index: points.length - 1 };
     }
+    d.selected = points.length === 1 ? 0 : dragNode.index;
+    dragNode.before = before;
     draw();
   }
-  function handle(g, z, x, y) {
+  function handle(g, z, x, y, selected = false) {
+    if (selected) {
+      g.beginPath();
+      g.arc(x, y, 8 / z, 0, Math.PI * 2);
+      g.lineWidth = 2 / z;
+      g.strokeStyle = '#fff';
+      g.stroke();
+    }
     g.beginPath();
     g.arc(x, y, 4.6 / z, 0, Math.PI * 2);
     g.fillStyle = '#fff7de';
@@ -124,7 +238,7 @@ function createTipEditor() {
     if (!p.length) return;
     g.save();
     g.beginPath();
-    for (const [x, y] of p) g.lineTo(x, y);
+    for (const [x, y] of dragNode?.ink ? p : guideCurve(p)) g.lineTo(x, y);
     g.lineWidth = 2 / z;
     g.strokeStyle = '#ffe3ab';
     g.stroke();
@@ -138,7 +252,7 @@ function createTipEditor() {
         g.fillStyle = 'white';
         g.fillText(i ? 'T' : 'H', x, y - 18 / z);
       }
-      if (!dragNode?.ink || end) handle(g, z, x, y);
+      if (!dragNode?.ink || end) handle(g, z, x, y, i === draftLine.selected);
     });
     g.restore();
   }
@@ -149,11 +263,15 @@ function createTipEditor() {
     draw();
     show('error', false);
   };
-  $('undoNode').onclick = () => {
-    if (draftLine?.history.length) {
-      Object.assign(draftLine, draftLine.history.pop());
-      draw();
-    }
+  $('undoNode').onclick = () => restoreLine('history', 'redo');
+  $('redoNode').onclick = () => restoreLine('redo', 'history');
+  $('deleteNode').onclick = () => {
+    const d = draftLine;
+    if (!d || dragNode || d.selected <= 0 || d.selected >= d.pts.length - 1) return;
+    recordLine(snapshotLine());
+    d.pts.splice(d.selected, 1);
+    d.selected = -1;
+    draw();
   };
   $('clearGuide').onclick = () => {
     const next = changes();
@@ -164,7 +282,7 @@ function createTipEditor() {
     const d = draftLine,
       id = session,
       n = current;
-    if (!d || d.pts.length < 3) return;
+    if (!d || d.pts.length < 3 || dragNode) return;
     const next = changes();
     next.keys[n] = [d.pts[0], d.pts.at(-1)];
     next.guides[n] = d.pts.slice(1, -1);
@@ -205,7 +323,7 @@ function createTipEditor() {
     const r = correctedRow(current);
     const edited = Boolean(r?.points);
     show('tipCompareWrap', edited && !!layer?.line);
-    show('fitInfo', edited);
+    show('fitInfo', edited && !draftLine);
     if (edited) {
       const why = {
         outside_mask: 'A tip is outside the mask. Adjust it to refit.',
@@ -236,6 +354,7 @@ function createTipEditor() {
     const result = await api('tips', { arena: active().id, saved_only: true });
     if (id !== session || !result?.rows) return;
     applied = result;
+    index = reviewIndex(result.rows);
     draw();
     numbers();
     drawChart();
@@ -259,8 +378,7 @@ function createTipEditor() {
       }
       g.restore();
     }
-    if (draftLine) return;
-    if (!row?.points && !moving) {
+    if (!row?.points && !moving && !draftLine) {
       if (layer.line) stroke(layer.line, '#e7cb95', false, 2.3);
       return;
     }
@@ -270,10 +388,17 @@ function createTipEditor() {
       stroke(layer.line, '#f8f7f0', false, 1.5);
       g.restore();
     }
+    if (draftLine) return;
     if (moving) {
+      const controls = data.state.guides[current];
+      if (controls) {
+        stroke(guideCurve([moving.points[0], ...controls, moving.points[1]]), '#e7cb95', false, 2.5);
+        return;
+      }
       // Live preview only. The saved path is recomputed inside the mask.
       if (!row.axis && !layer.line) return;
-      const line = row.axis || (row.head_index === 49 ? [...layer.line].reverse() : layer.line);
+      const line =
+        row.axis || (moving.reverse || row.head_index === 49 ? [...layer.line].reverse() : layer.line);
       const preview = line.map((pt, i) =>
         pt.map((v, j) => {
           let t = moving.i ? 49 - i : i;
@@ -291,15 +416,26 @@ function createTipEditor() {
       .map(Number)
       .sort((a, b) => a - b);
   function close(keep = false) {
+    comparison = null;
     applied = keep ? data : null;
+    if (!keep) index = null;
+    if (previousMetric !== null) $('metric').value = previousMetric;
+    previousMetric = null;
+    $('results').classList.remove('editingTips');
+    $('layout').classList.remove('reviewing');
     show('tipCompareWrap', false);
     show('fitInfo', false);
     session++;
     data = placing = moving = draftLine = dragNode = null;
     lock(false);
-    past = [];
-    future = [];
+    if (!keep) {
+      past = [];
+      future = [];
+    }
     writing = false;
+    resetNeighbors();
+    $('layout').classList.remove('withNeighbors');
+    show('compareFramesLabel', false);
     show('tipTrack', false);
     show('tipPanel', false);
     show('normalResults', true);
@@ -323,8 +459,20 @@ function createTipEditor() {
     try {
       const response = await api('tips', { arena: active().id });
       if (id !== session) return;
+      if (response.state.revision !== applied?.state.revision) {
+        past = [];
+        future = [];
+      }
       data = response;
+      comparison = null;
+      index = reviewIndex(data.rows);
       applied = data;
+      previousMetric = $('metric').value;
+      if (state.config.purpose === 'shape') $('metric').value = '3';
+      $('results').classList.add('editingTips');
+      $('layout').classList.add('reviewing');
+      drawChart();
+      show('compareFramesLabel', true);
       show('tipTrack', true);
       show('tipPanel', true);
       show('normalResults', false);
@@ -358,6 +506,8 @@ function createTipEditor() {
       });
       if (id !== session) return;
       data = response;
+      comparison = null;
+      index = reviewIndex(data.rows);
       if (op === 'undo') {
         past.pop();
         future.push(old);
@@ -373,6 +523,7 @@ function createTipEditor() {
     } finally {
       if (id === session) {
         writing = false;
+        lock(false);
         $('tipDir').value = data.state.direction;
         $('tipRadius').value = data.state.radius;
         $('showAxis').checked = true;
@@ -430,7 +581,7 @@ function createTipEditor() {
       Math.min(distance(q), labelPoints[i] ? distance(labelPoints[i]) : Infinity),
     );
     const i = dist[0] <= dist[1] ? 0 : 1;
-    const controls = data.state.guides[current] || [];
+    const controls = handlesForFrame() || [];
     const near = controls.map(distance);
     const nearest = near.indexOf(Math.min(...near));
     if (nearest >= 0 && near[nearest] < 10 && near[nearest] < dist[i]) {
@@ -438,15 +589,28 @@ function createTipEditor() {
       beginPoint(pt);
       return true;
     }
-    if (dist[i] > 14) return false;
-    if (!r.points) {
-      pin(i ? [points[1], points[0]] : points);
-      return true;
+    if (dist[i] > 14) {
+      if (
+        r.axis &&
+        $('showAxis').checked &&
+        layer.mask === 'ok' &&
+        r.axis.some((p, k) => k > 0 && distanceToSegment(pt, r.axis[k - 1], p) * factor() <= 8)
+      ) {
+        draft(true);
+        beginPoint(pt);
+        return true;
+      }
+      return false;
     }
+    // On a raw A/B line the selected end becomes H. Let the same gesture
+    // place it precisely before committing the pair.
+    const first = !r.points;
     moving = {
-      i,
+      i: first ? 0 : i,
+      first,
+      reverse: first && i === 1,
       frame: current,
-      points: structuredClone(points),
+      points: structuredClone(first && i === 1 ? [points[1], points[0]] : points),
       changed: false,
       delta: points[i].map((v, j) => v - pt[j]),
     };
@@ -464,7 +628,7 @@ function createTipEditor() {
       const pts = draftLine.pts;
       if (dragNode.ink) {
         if (Math.hypot(...pt.map((v, j) => v - pts.at(-1)[j])) * factor() > 4) pts.push(pt);
-      } else pts[dragNode.index] = pt;
+      } else pts[dragNode.index] = dragNode.delta ? movedPosition(e, dragNode) : pt;
       draw();
       return true;
     }
@@ -482,7 +646,10 @@ function createTipEditor() {
         draftLine.pts = simplify(pts, Math.max(1, 3 / factor()));
         if (draftLine.pts.length === 2) draftLine.pts.splice(1, 0, pts[Math.floor(pts.length / 2)]);
         draftLine.fixed = true;
+        draftLine.selected = -1;
       }
+      if (JSON.stringify(dragNode.before.pts) !== JSON.stringify(draftLine.pts))
+        recordLine(dragNode.before);
       dragNode = null;
       draw();
       return true;
@@ -490,11 +657,16 @@ function createTipEditor() {
     if (!moving) return false;
     const m = moving;
     cancel();
-    if (m.frame === current && m.changed) {
-      m.points[m.i] = movedPosition(e, m);
+    if (m.frame === current && (m.first || m.changed)) {
+      if (m.changed) m.points[m.i] = movedPosition(e, m);
       pin(m.points);
     } else draw();
     return true;
+  }
+  function interruptDrag() {
+    if (dragNode && draftLine) Object.assign(draftLine, dragNode.before);
+    dragNode = moving = null;
+    if (!draftLine && !placing) $('image').style.cursor = 'grab';
   }
   function drawGhosts(g, stroke) {
     if (!ghosts() || !layer.ghosts) return;
@@ -504,39 +676,232 @@ function createTipEditor() {
     layer.ghosts.forEach((cs, i) => cs.forEach((c) => stroke(c, i ? '#a17a39' : '#536989', true, 1.7)));
     g.restore();
   }
+  // Short delay keeps scrubbing responsive. Never show a crop for another
+  // frame, arena or revision, even if a previous decode finishes late.
+  let neighborTimer,
+    neighborRequest = null;
+  const panels = ['neighborPrev', 'neighborNext'];
+  function resetNeighbors() {
+    clearTimeout(neighborTimer);
+    neighborRequest = null;
+    for (const id of panels) $(id).dataset.ready = 'false';
+  }
+  function paintNeighbor(id, img, ov, row) {
+    const [g, w, h] = canvas(id + 'Image');
+    const pts = ov.contours.flat();
+    if (!pts.length) pts.push(...(row.axis || ov.line || row.points || []));
+    if (!pts.length) {
+      if (ov.x == null) return false;
+      pts.push([ov.x, ov.y]);
+    }
+    const [l, t, r, b] = bounds({ shape: 'polygon', vertices: pts });
+    const span = Math.max(12, (active().body_length_mm || 0) / state.summary.scale);
+    const z = Math.min((w - 32) / Math.max(r - l, span * 0.6), (h - 24) / Math.max(b - t, span * 0.2));
+    if (!(z > 0)) return false;
+    g.translate(w / 2, h / 2);
+    g.scale(z, z);
+    g.translate(-(l + r) / 2, -(t + b) / 2);
+    g.drawImage(img, 0, 0, video.width, video.height);
+    const line = row.points ? row.axis : ov.line;
+    if (line) {
+      g.beginPath();
+      for (const [x, y] of line) g.lineTo(x, y);
+      g.lineWidth = 1.8 / z;
+      g.strokeStyle = '#ffe2a8';
+      if (row.status === 'suggested') g.setLineDash([4 / z, 2 / z]);
+      g.stroke();
+      g.setLineDash([]);
+    }
+    row.points?.forEach(([x, y], i) => {
+      g.beginPath();
+      g.arc(x, y, 8 / z, 0, Math.PI * 2);
+      g.fillStyle = colors[i];
+      g.fill();
+      g.lineWidth = 1 / z;
+      g.strokeStyle = '#fff';
+      g.stroke();
+      g.font = 'bold ' + 10 / z + 'px system-ui';
+      g.fillStyle = 'white';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(i ? 'T' : 'H', x, y);
+    });
+    return true;
+  }
+  async function loadNeighbor(request, id, n) {
+    let img;
+    try {
+      const [response, ov] = await Promise.all([
+        api('frame', { frame: n }, true),
+        api('overlay', { frame: n, arena: request.arena }),
+      ]);
+      if (request !== neighborRequest) return;
+      img = await createImageBitmap(await response.blob());
+      if (request !== neighborRequest) return;
+      if (paintNeighbor(id, img, ov, data.rows[n])) $(id).dataset.ready = 'true';
+      else text(id + 'Note', 'No position');
+    } catch (e) {
+      if (request === neighborRequest) text(id + 'Note', 'Preview unavailable');
+    } finally {
+      img?.close();
+    }
+  }
+  let comparison = null;
+  $('checkDirection').onclick = () => {
+    stop();
+    const pairs = data.direction_checks;
+    const next = comparison == null ? pairs.findIndex(([, right]) => right >= current) : comparison + 1;
+    comparison = next < 0 || next >= pairs.length ? 0 : next;
+    $('compareFrames').checked = true;
+    draw();
+  };
+  $('backNeighbors').onclick = () => {
+    comparison = null;
+    draw();
+  };
+  function neighbors() {
+    const pairs = data.direction_checks || [];
+    const busy = !!draftLine || !!placing || writing;
+    if (!pairs[comparison] || !$('compareFrames').checked || playing) comparison = null;
+    const pair = pairs[comparison];
+    const targets = pair || [current - 1, current + 1];
+    show('checkDirection', !!pairs.length);
+    $('checkDirection').disabled = busy;
+    text(
+      'checkDirection',
+      pair && pairs.length > 1
+        ? 'Next pair · ' + (comparison + 1) + '/' + pairs.length
+        : 'Check H/T · ' + pairs.length,
+    );
+    show('backNeighbors', !!pair);
+    show('confirmNext', !pair);
+    text(
+      'reviewFrame',
+      pair
+        ? 'Possible H/T reversal'
+        : 'Frame ' + current + ' · ' + (draftLine ? 'Draft' : status[$row().status]),
+    );
+    const on = $('compareFrames').checked;
+    show('neighborStrip', on);
+    $('layout').classList.toggle('withNeighbors', on);
+    if (!on) {
+      resetNeighbors();
+      return;
+    }
+    const width = $('neighborPrevImage').clientWidth;
+    const revision = data.state.revision;
+    panels.forEach((id, i) => {
+      $(id).disabled = busy || !data.rows[targets[i]];
+    });
+    $('confirmNext').disabled =
+      busy || !!pair || $row().status !== 'suggested' || !$row().axis || current === last() || playing;
+
+    if (
+      neighborRequest?.frame === current &&
+      neighborRequest.comparison === comparison &&
+      neighborRequest.width === width &&
+      neighborRequest.revision === revision &&
+      neighborRequest.playing === playing
+    )
+      return;
+    resetNeighbors();
+    const request = (neighborRequest = {
+      comparison,
+      targets,
+      frame: current,
+      arena: data.state.arena,
+      width,
+      revision,
+      playing,
+    });
+    panels.forEach((id, i) => {
+      const n = targets[i],
+        row = data.rows[n];
+      text(
+        id + 'Title',
+        row
+          ? (pair ? 'Inspect frame' : i ? 'Next' : 'Previous') + ' · ' + n + ' · ' + status[row.status]
+          : i
+            ? 'End of video'
+            : 'Start of video',
+      );
+      text(id + 'Note', row ? (playing ? 'Pause to compare' : 'Loading…') : '—');
+    });
+    if (!playing)
+      neighborTimer = setTimeout(() => {
+        panels.forEach((id, i) => {
+          const n = request.targets[i];
+          if (data.rows[n]) loadNeighbor(request, id, n);
+        });
+      }, 140);
+  }
+  $('compareFrames').onchange = draw;
+  panels.forEach(
+    (id, i) =>
+      ($(id).onclick = () => {
+        if (neighborRequest) navigate(neighborRequest.targets[i]);
+      }),
+  );
+  $('confirmNext').onclick = async () => {
+    if (!available() || fetching || wanted !== null || $('confirmNext').disabled) return;
+    const id = session,
+      n = current;
+    await confirmFrame();
+    if (id === session && current === n && $row()?.status === 'manual') navigate(n + 1);
+  };
   function rail() {
     const [g, w, h] = canvas('tipRail'),
       size = data.rows.length;
     const x = (i) => 8 + ((w - 16) * i) / Math.max(1, size - 1);
-    const tones = {
-      manual: '#916359',
-      suggested: '#8b9aa8',
-      blocked: '#bd5260',
-      conflict: '#bd5260',
-      review: '#c59d65',
-      missing: '#9b9892',
-    };
-    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--line');
-    g.fillRect(8, 11, w - 16, 6);
-    let count = 0;
-    data.rows.forEach((r, i) => {
-      if (r.status === 'suggested') count++;
-      if (!tones[r.status]) return;
-      g.fillStyle = tones[r.status];
-      g.fillRect(x(i) - 0.5, 11, Math.max(1, (w - 16) / size), 6);
-    });
+    const dark = document.documentElement.classList.contains('dark');
     const marked = keys();
-    for (let i of marked) {
-      g.save();
-      g.translate(x(i), 14);
-      g.rotate(Math.PI / 4);
-      g.fillStyle = tones[data.rows[i].status];
-      g.fillRect(-4.7, -4.7, 9.4, 9.4);
-      g.restore();
+    if (
+      index.rail &&
+      index.dark === dark &&
+      index.rail.width === g.canvas.width &&
+      index.rail.height === g.canvas.height
+    ) {
+      g.drawImage(index.rail, 0, 0, w, h);
+    } else {
+      const tones = {
+        manual: '#916359',
+        suggested: '#8b9aa8',
+        blocked: '#bd5260',
+        conflict: '#bd5260',
+        review: '#c59d65',
+        missing: '#9b9892',
+      };
+      g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--line');
+      g.fillRect(8, 11, w - 16, 6);
+
+      data.rows.forEach((r, i) => {
+        if (!tones[r.status]) return;
+        g.fillStyle = tones[r.status];
+        g.fillRect(x(i) - 0.5, 11, Math.max(1, (w - 16) / size), 6);
+      });
+      g.fillStyle = '#bc8545';
+      for (const i of index.issues) g.fillRect(x(i) - 1.5, 6, 3, 16);
+      for (let i of marked) {
+        g.save();
+        g.translate(x(i), 14);
+        g.rotate(Math.PI / 4);
+        g.fillStyle = tones[data.rows[i].status];
+        g.fillRect(-4.7, -4.7, 9.4, 9.4);
+        g.restore();
+      }
+      index.rail = document.createElement('canvas');
+      index.rail.width = g.canvas.width;
+      index.rail.height = g.canvas.height;
+      index.rail.getContext('2d').drawImage(g.canvas, 0, 0);
+      index.dark = dark;
     }
     g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink');
     g.fillRect(x(current) - 1, 2, 2, h - 4);
-    text('tipStats', marked.length + ' marked · ' + count + ' suggested');
+    text('tipStats', marked.length + ' marked · ' + index.suggested + ' suggested');
+    text('nextIssue', 'Review · ' + index.issues.length);
+    text('nextGap', 'Unmarked · ' + index.unmarked);
+    $('nextIssue').disabled = !index.issues.length || writing;
+    $('nextGap').disabled = !index.gaps.length || writing;
     $('keyPrev').disabled = !marked.some((i) => i < current);
     $('keyNext').disabled = !marked.some((i) => i > current);
   }
@@ -544,10 +909,19 @@ function createTipEditor() {
     const row = $row();
     if (!row) return;
     const hasKey = Object.hasOwn(data.state.keys, current);
-    text('tipStatus', status[row.status]);
-    text('tipSaved', writing ? 'Saving…' : data.state.revision === '0' ? '' : 'Saved locally');
+    const issue = index.issueSet.has(current);
+    text(
+      'tipStatus',
+      draftLine ? 'Unsaved draft' : issue && row.points ? 'Check fit' : status[row.status],
+    );
+    $('tipStatus').classList.toggle('alert', issue);
+    $('tipStatus').classList.toggle('draft', !!draftLine);
+    text(
+      'tipSaved',
+      writing ? 'Saving…' : draftLine ? '' : data.state.revision === '0' ? '' : 'Saved locally',
+    );
     let hint = {
-      unmarked: 'Choose which end is the head, or place both tips on the image.',
+      unmarked: 'Click or drag A or B to set the head tip. You can also place both tips manually.',
       missing: 'No usable midline. Place both tips manually if visible. Matching stops here.',
       manual:
         row.head_index == null
@@ -562,28 +936,39 @@ function createTipEditor() {
       conflict: 'Nearby keyframes disagree. Review the direction before continuing.',
     }[row.status];
     if (row.axis_status === 'manual_curve')
-      hint = 'Manual guide. Edit the control points or trace a replacement from head to tail.';
+      hint = 'Drag a point or the gold line to adjust the curve. Drag H or T to move a tip.';
     if (row.axis_status === 'guided_sections')
       hint =
         'Guide from frame ' +
         row.anchors.join(' and ') +
         '. Check the curve against the body before confirming.';
     if (row.axis_status === 'section_midpoints' && row.status === 'manual')
-      hint =
-        'Fitted through section midpoints. Add controls to correct a bend, or trace the entire body.';
+      hint = 'Drag the gold line to correct a bend. Drag H or T to refit through section midpoints.';
     if (draftLine)
       hint = draftLine.fixed
-        ? 'Click to insert a midpoint. Drag points to refine the bend. Save to update nearby frames.'
+        ? 'Drag a point, click to add one or select a point and press Delete. H and T stay at the ends.'
         : 'Draw from head to tail, or click H, one or more midpoints, then T. Press Enter to save.';
     show('guideDraft', !!draftLine);
+    show('placeOnly', !placing);
+    for (const id of ['savedHistory', 'matchTools', 'editorExports', 'sectionLabel'])
+      show(id, !draftLine);
+    text('nodeCount', draftLine?.pts.length ?? 0);
+    $('deleteNode').disabled =
+      !draftLine || draftLine.selected <= 0 || draftLine.selected >= draftLine.pts.length - 1;
+    $('redoNode').disabled = !draftLine?.redo.length;
     show('guideButtons', !draftLine && !placing);
     show('tipTools', !draftLine);
     show('clearGuide', !!data.state.guides[current] && !placing);
     $('midPoints').disabled = writing || !row.points || layer.mask !== 'ok';
-    text('midPoints', data.state.guides[current] ? 'Edit midpoints' : 'Add midpoints');
+    text('midPoints', row.axis ? 'Edit curve' : 'Add midpoints');
     $('traceAxis').disabled = writing || layer.mask !== 'ok';
     $('applyLine').disabled =
-      writing || !draftLine || draftLine.pts.length < 3 || draftLine.pts.length > 50;
+      writing ||
+      !draftLine ||
+      !!dragNode ||
+      !draftLine.history.length ||
+      draftLine.pts.length < 3 ||
+      draftLine.pts.length > 50;
     $('undoNode').disabled = !draftLine?.history.length;
     if (placing)
       hint = placing.head ? 'Click the visible tail tip (T).' : 'Click the visible head tip (H).';
@@ -591,6 +976,7 @@ function createTipEditor() {
     text('placeTips', placing ? 'Cancel' : 'Place H & T');
     show('chooseEnd', !!ends() && !row.points && !placing && row.status !== 'blocked');
     show('pinTips', row.status === 'suggested' && !placing);
+    $('pinTips').disabled = writing;
     $('swapTips').disabled = !row.points || !!placing || writing;
     $('tipBlock').disabled = writing || row.status === 'blocked';
     $('tipRemove').disabled = writing || !hasKey;
@@ -607,11 +993,12 @@ function createTipEditor() {
       'exportKeys',
     ])
       $(k).disabled = writing;
-    $('exportAxes').disabled = writing || !data.rows.some((r) => r.points);
+    $('exportAxes').disabled = writing || !index.edited;
 
     show('ghostLegend', ghosts());
+    neighbors();
     rail();
-    if (draftLine) lock(true);
+    if (draftLine || writing || placing) lock(true);
   }
   function drawTips(g, z) {
     if (!data) return;
@@ -624,7 +1011,7 @@ function createTipEditor() {
       paintDraft(g, z);
       return;
     }
-    if (data.state.guides[current] && !placing && !moving) {
+    if (handlesForFrame() && !placing && !moving) {
       for (const [x, y] of data.state.guides[current]) handle(g, z, x, y);
     }
     let pair = moving?.points || r.points,
@@ -677,6 +1064,11 @@ function createTipEditor() {
   function key(e) {
     if (!data || document.querySelector('dialog[open]') || /INPUT|SELECT/.test(e.target.tagName))
       return false;
+    if (writing && ['Escape', 'Enter', 'ArrowRight', 'ArrowLeft'].includes(e.key)) {
+      e.preventDefault();
+      return true;
+    }
+    if (placing && e.key !== 'Escape') return true;
     if (draftLine && e.key === 'Enter') {
       e.preventDefault();
       $('applyLine').click();
@@ -684,7 +1076,7 @@ function createTipEditor() {
     }
     if (draftLine && ['Backspace', 'Delete'].includes(e.key)) {
       e.preventDefault();
-      $('undoNode').click();
+      $('deleteNode').click();
       return true;
     }
     if (e.key === 'Escape') {
@@ -692,7 +1084,39 @@ function createTipEditor() {
       draw();
       return true;
     }
+    if (draftLine && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      $(e.shiftKey ? 'redoNode' : 'undoNode').click();
+      return true;
+    }
+    if (draftLine && e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) space = true;
+      return true;
+    }
     if (draftLine) return true;
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'x' && !e.repeat) {
+      e.preventDefault();
+      $('swapTips').click();
+      return true;
+    }
+    if (
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      e.key.toLowerCase() === 'c' &&
+      $('compareFrames').checked &&
+      !e.repeat
+    ) {
+      e.preventDefault();
+      $('confirmNext').click();
+      return true;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && ['g', 'r'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      $(e.key.toLowerCase() === 'r' ? 'nextIssue' : 'nextGap').click();
+      return true;
+    }
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       navigate(current + (e.key === 'ArrowRight' ? 1 : -1));
@@ -786,15 +1210,18 @@ function createTipEditor() {
     const next = changes();
     next.keys[current] = [...$row().points].reverse();
     if (next.guides[current]) next.guides[current].reverse();
+    else if ($row().axis_status === 'guided_sections')
+      next.guides[current] = $row().axis.slice(1, -1).reverse();
     return write(next);
   };
-  $('pinTips').onclick = () => {
+  function confirmFrame() {
     const r = $row(),
       next = changes();
     next.keys[current] = r.points;
     if (r.axis_status === 'guided_sections') next.guides[current] = r.axis.slice(1, -1);
     return write(next);
-  };
+  }
+  $('pinTips').onclick = confirmFrame;
   $('tipBlock').onclick = () => pin(null);
   $('tipRemove').onclick = () => pin(undefined);
   $('tipDir').onchange = $('tipRadius').onchange = () =>
@@ -811,6 +1238,11 @@ function createTipEditor() {
       new Blob([JSON.stringify(data.state, null, 2)], { type: 'application/json' }),
       active().id + '-keys.json',
     );
+  function seekNext(list) {
+    if (list.length) navigate(list.find((i) => i > current) ?? list[0]);
+  }
+  $('nextIssue').onclick = () => seekNext(index.issues);
+  $('nextGap').onclick = () => seekNext(index.gaps);
   $('keyPrev').onclick = () =>
     navigate(
       keys()
@@ -820,12 +1252,16 @@ function createTipEditor() {
   $('keyNext').onclick = () => navigate(keys().find((i) => i > current));
   $('tipRail').onclick = (e) => navigate(((e.offsetX - 8) / ($('tipRail').clientWidth - 16)) * last());
   return {
-    locked: () => !!draftLine,
+    locked: () => !!draftLine || writing || !!placing,
+    refreshNeighbors: () => {
+      if (data && layer) neighbors();
+    },
     close,
     down,
     move,
     up,
     cancel,
+    interruptDrag,
     key,
     ghosts,
     drawGhosts,
@@ -833,6 +1269,6 @@ function createTipEditor() {
     restore,
     ratio,
     midline,
-    hasEdits: () => !!(data || applied)?.rows.some((r) => r.points),
+    hasEdits: () => !!index?.edited,
   };
 }

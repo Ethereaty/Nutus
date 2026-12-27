@@ -81,6 +81,27 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             studio.validate(self.job | {"arenas": [self.job["arenas"][0]] * 2})
 
+    def test_revisiting_a_frame_preserves_timing_and_decoder_position(self):
+        source = studio.Frames(studio.probe(self.job["video"]))
+        self.addCleanup(source.close)
+        first = source.get(4)
+        pts = source.frame.pts
+        source.get(5)
+        self.assertEqual(source.get(4, pts), first)
+        self.assertEqual(source.index, 5)
+        with self.assertRaisesRegex(ValueError, "timestamps differ"):
+            source.get(4, pts + 1)
+        self.assertAlmostEqual(source.get(6)[1], 6 * 1001 / 30000)
+        source.close()
+        self.assertFalse(source.cache)
+
+    def test_cache_budget(self):
+        source = studio.Frames(studio.probe(self.job["video"]))
+        self.addCleanup(source.close)
+        source.cache_limit = 1
+        self.assertTrue(source.get(0)[0])
+        self.assertFalse(source.cache)
+
     def test_source(self):
         info = studio.probe(self.job["video"])
         self.assertEqual((info["width"], info["frames"]), (1920, 181))
@@ -120,6 +141,7 @@ class MeasurementTests(unittest.TestCase):
                 key = workspace.select(video)["video"]["key"]
                 with self.assertRaises(ValueError):
                     workspace.api("frame", {"frame": 0, "key": "invalid"})
+                workspace.api("frame", {"frame": 0, "key": key})
                 with video.open("ab") as file:
                     file.write(b"x")
                 with self.assertRaises(ValueError):

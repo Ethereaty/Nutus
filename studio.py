@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import webbrowser
+from collections import OrderedDict
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from itertools import islice
@@ -99,19 +100,29 @@ def probe(filename):
 class Frames:
     """Keep a sequential decoder. Never label a guessed keyframe as an exact source frame."""
 
+    # Only cache compressed video images. Arena overlays and edits are read fresh.
+    cache_limit = 16 * 1024 * 1024
+
     def __init__(self, info):
         self.info = info
         self.container = None
         self.index = -1
+        self.cache = OrderedDict()
+        self.cache_bytes = 0
 
     def close(self):
+        self.cache.clear()
+        self.cache_bytes = 0
+        self._close_decoder()
+
+    def _close_decoder(self):
         if self.container:
             self.container.close()
         self.container = None
         self.index = -1
 
     def reset(self):
-        self.close()
+        self._close_decoder()
         self.container = av.open(self.info["path"])
         self.stream = self.container.streams.video[0]
         self.iterator = self.container.decode(self.stream)
@@ -121,6 +132,12 @@ class Frames:
             raise ValueError("The source video changed. Reopen it to continue.")
         if n < 0:
             raise ValueError("Invalid frame number.")
+        if n in self.cache:
+            actual, image, seconds = self.cache[n]
+            if pts is not None and actual != pts:
+                raise ValueError("Video and tracking timestamps differ.")
+            self.cache.move_to_end(n)
+            return image, seconds
         if self.container is None or n < self.index or n - self.index > 60:
             self.reset()
             if n and pts is not None:
@@ -156,9 +173,15 @@ class Frames:
         ok, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 92])
         if not ok:
             raise ValueError("Could not render this frame.")
-        return encoded.tobytes(), float(
-            (f.pts - self.info["first_pts"]) * self.stream.time_base
-        )
+        jpeg = encoded.tobytes()
+        seconds = float((f.pts - self.info["first_pts"]) * self.stream.time_base)
+        if len(jpeg) <= self.cache_limit:
+            self.cache[n] = f.pts, jpeg, seconds
+            self.cache_bytes += len(jpeg)
+            while self.cache_bytes > self.cache_limit or len(self.cache) > 64:
+                _, (_, evicted, _) = self.cache.popitem(last=False)
+                self.cache_bytes -= len(evicted)
+        return jpeg, seconds
 
 
 def validate(job):

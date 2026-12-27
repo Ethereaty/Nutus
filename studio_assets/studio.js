@@ -199,22 +199,72 @@ $('history').onclick = async () => {
 $('guide').onclick = () =>
   dialog(
     'Getting started',
-    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Check head and tail tips</b><p>Open Edit midline &amp; tips. Choose which end is the head, or click Place H &amp; T and mark the two visible tips. Drag markers to refine them. Confirm a suggested frame to pin it. Mark unclear stops matching across that frame. Estimates follow the midline and may drift. Drag either tip to recompute the midpoints of paired sides. Use Add midpoints for one or more interior controls or Trace H → T to draw the whole curve. Select Use as keyframe to carry that shape into neighboring frames. Compare original midline shows the old path dashed. Use Edited midlines CSV to export the corrected path.</p><b>6. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
+    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Check head and tail tips</b><p>Open Edit midline &amp; tips. Choose which end is the head, or click Place H &amp; T and mark the two visible tips. Drag markers to refine them. Press X to swap head and tail. Confirm a suggested frame to pin it. Mark unclear stops matching across that frame. Estimates follow the midline and may drift. Drag either tip to recompute the midpoints of paired sides. Drag the gold line or select Edit curve to adjust the bend. Use Trace H → T to draw the whole curve. Delete removes the selected interior point. Enter saves a keyframe and Esc cancels the draft. Use Follow animal (F) to center the view. Neighbors shows the previous and next frame while paused. Click either image to inspect it. Confirm &amp; next (C) pins the current suggestion and advances one frame. Review (R) visits frames that need a check. Unmarked (G) jumps to the start of each gap. Compare original midline shows the old path dashed. Use Edited midlines CSV to export the corrected path.</p><b>6. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
   );
 function theme(dark) {
   document.documentElement.classList.toggle('dark', dark);
   icon($('theme'), dark ? 'sun' : 'moon');
   localStorage.nutusTheme = dark ? 'dark' : 'light';
-  if (video) drawChart();
+  if (video) {
+    draw();
+    drawChart();
+  }
 }
 $('theme').onclick = () => theme(!document.documentElement.classList.contains('dark'));
 $('work').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
 function stop() {
+  const paused = playing;
   playing = false;
+  if (paused) tips.refreshNeighbors();
   icon($('play'), 'play');
 }
+let beforeFollow = null;
+function endFollow(restore = false) {
+  if (restore && beforeFollow) camera = beforeFollow;
+  beforeFollow = null;
+  $('followBody').setAttribute('aria-pressed', 'false');
+}
+function centerAnimal(fit = false) {
+  if (!layer) return false;
+  const points = layer.contours?.flat() || [];
+  if (!points.length && layer.x == null) return false;
+  if (points.length) {
+    const [l, t, r, b] = bounds({ shape: 'polygon', vertices: points });
+    camera.x = (l + r) / 2;
+    camera.y = (t + b) / 2;
+    if (fit)
+      camera.z = Math.max(
+        1,
+        Math.min(
+          32,
+          (0.68 *
+            Math.min(
+              $('image').clientWidth / Math.max(r - l, 1),
+              $('image').clientHeight / Math.max(b - t, 1),
+            )) /
+            base(),
+        ),
+      );
+  } else {
+    camera.x = layer.x;
+    camera.y = layer.y;
+    if (fit) camera.z = Math.max(camera.z, 3);
+  }
+  return true;
+}
+$('followBody').onclick = () => {
+  if (beforeFollow) endFollow(true);
+  else {
+    const original = { ...camera };
+    if (!centerAnimal(true)) return toast('No position on this frame. Try another frame.');
+    beforeFollow = original;
+    $('followBody').setAttribute('aria-pressed', 'true');
+  }
+  draw();
+};
 function resetCamera() {
+  endFollow();
   camera = { x: video.width / 2, y: video.height / 2, z: 1 };
 }
 function bounds(a) {
@@ -227,6 +277,7 @@ function bounds(a) {
   return [x - r, y - s, x + r, y + s];
 }
 function fitRegion() {
+  endFollow();
   if (!active()) return;
   const [x, y, r, s] = bounds(active()),
     v = $('image'),
@@ -389,7 +440,7 @@ $('region').onchange = () => {
 function requestFrame(n) {
   if (tips.locked()) {
     stop();
-    toast('Save or cancel the midline before changing frames.');
+    toast('Finish the edit or press Esc before changing frames.');
     $('frame').value = $('timeline').value = current;
     return;
   }
@@ -419,6 +470,7 @@ async function pump() {
       bitmap = img;
       layer = ov;
       current = n;
+      if (beforeFollow && !edit) centerAnimal();
       frameTime = +response.headers.get('X-Time');
       text('clock', fmt(frameTime, 3) + ' s');
       $('frame').value = $('timeline').value = n;
@@ -754,6 +806,9 @@ function setTool(k) {
     body: 'Drag along the animal while its body is extended.',
   };
   text('instruction', tip[k]);
+  document
+    .querySelectorAll('[data-shape]')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shape === k)));
   text(
     'explain',
     'Use one arena per animal and leave a gap between arenas. Press Esc to cancel. Hold Space and drag to pan.',
@@ -788,7 +843,7 @@ function refreshSettings() {
   $('undo').disabled = !undo.length;
   $('regions').replaceChildren();
   show('fields', !!active());
-  if (!areas.length) text('regions', 'Draw an arena on the video.');
+  if (!areas.length) text('regions', 'Draw one arena per animal on the video.');
   areas.forEach((a, i) => {
     let div = document.createElement('div');
     div.className = 'item' + (sel === i ? ' selected' : '');
@@ -853,7 +908,7 @@ function refreshSettings() {
     : !areas.length
       ? 'Add an arena to continue.'
       : areas.some((a) => !(a.body_length_mm > 0))
-        ? 'Set a body length for each arena.'
+        ? 'Enter or measure body length for ' + areas.find((a) => !(a.body_length_mm > 0)).id + '.'
         : ids.some((x) => !/^[a-z0-9_-]+$/.test(x)) || new Set(ids).size < ids.length
           ? 'Give each arena a unique ID.'
           : '';
@@ -917,6 +972,7 @@ let space = false;
 $('image').onpointerdown = (e) => {
   if (e.button !== 0 || !bitmap) return;
   stop();
+  document.activeElement?.blur();
   const pt = point(e);
   $('image').setPointerCapture(e.pointerId);
   if (!space && tips.down(pt)) return;
@@ -951,6 +1007,7 @@ $('image').onpointermove = (e) => {
   if (!drag) return;
   const p = point(e);
   if (drag.kind === 'pan') {
+    endFollow();
     camera.x = drag.origin.x - (e.clientX - drag.x) / factor();
     camera.y = drag.origin.y - (e.clientY - drag.y) / factor();
     clampCam();
@@ -1022,7 +1079,7 @@ $('image').onpointerup = (e) => {
   } else addShape(makeShape(tool, p, q));
 };
 $('image').onpointercancel = () => {
-  tips.cancel();
+  tips.interruptDrag();
   drag = null;
   draft = [];
   draw();
@@ -1039,6 +1096,7 @@ $('undo').onclick = () => {
   setTool('select');
   refreshSettings();
 };
+document.querySelectorAll('[data-shape]').forEach((b) => (b.onclick = () => setTool(b.dataset.shape)));
 document.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
 $('lineScale').onclick = () => setTool('scale');
 $('lineBody').onclick = () => setTool('body');
@@ -1192,8 +1250,15 @@ document.querySelectorAll('[data-file]').forEach(
 );
 window.onkeydown = (e) => {
   if (tips.key(e)) return;
-  if (!video || document.querySelector('dialog[open]') || /INPUT|SELECT|BUTTON/.test(e.target.tagName))
+  if (
+    !video ||
+    document.querySelector('dialog[open]') ||
+    /INPUT|SELECT/.test(e.target.tagName) ||
+    (e.target.tagName === 'BUTTON' && e.code === 'Space')
+  )
     return;
+  if (!editing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'f' && !e.repeat)
+    $('followBody').click();
   if (e.key === 'Escape' && editing) setTool('select');
   if (e.key === 'Enter' && editing && tool === 'poly') $('finish').click();
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {

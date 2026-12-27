@@ -215,6 +215,36 @@ def match(
     return result
 
 
+def direction_checks(lines, keys, breaks):
+    """Flag possible reversals between explicit keys without extending matches.
+
+    Every link must pass the raw-axis continuity tests. A stop, a missing
+    observation, an ambiguous link or a time break cancels the comparison.
+    This tests consistency, not which end is anatomically the head.
+    """
+    checks = []
+    ordered = sorted(keys)
+    for left, right in zip(ordered, ordered[1:]):
+        if keys[left] is None or keys[right] is None:
+            continue
+        start = anchor(lines[left], keys[left])
+        end = anchor(lines[right], keys[right])
+        if start is None or end is None:
+            continue
+        order = start[0]
+        for j in range(left + 1, right + 1):
+            if j in breaks or not usable(lines[j]):
+                break
+            flip = step(lines[j - 1], lines[j])
+            if flip is None:
+                break
+            order ^= flip
+        else:
+            if order != end[0]:
+                checks.append((left, right))
+    return checks
+
+
 def review(db, folder, arena, body):
     """Store only explicit edits in a sidecar bound to this run and the tracked midlines."""
     meta = json.loads(db.execute("SELECT json FROM metadata").fetchone()[0])
@@ -399,10 +429,11 @@ def review(db, folder, arena, body):
         item["axis_status"] = how
         if path is not None:
             assign(item, path, how, sections, origin)
+    checks = direction_checks(lines, keys, breaks)
     state["fit_version"] = "paired-sections-2"
     if change is not None:
         file.parent.mkdir(parents=True, exist_ok=True)
         temp = file.with_suffix(".tmp")
         temp.write_text(json.dumps(state, allow_nan=False, indent=2), encoding="utf-8")
         temp.replace(file)
-    return dict(state=state, rows=result)
+    return dict(state=state, rows=result, direction_checks=checks)

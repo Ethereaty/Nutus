@@ -56,6 +56,16 @@
                 <button id="undo" data-icon="undo" title="Undo"></button>
               </div>
               <div id="viewTools" class="group">
+                <label id="compareFramesLabel" hidden
+                  ><input type="checkbox" id="compareFrames" checked />Neighbors</label
+                >
+                <button
+                  id="followBody"
+                  aria-pressed="false"
+                  title="Keep the current animal centered (F)"
+                >
+                  Follow animal
+                </button>
                 <label><input id="showCenter" type="checkbox" checked />Centroid</label
                 ><label><input id="showMask" type="checkbox" checked />Outline</label
                 ><label><input id="showAxis" type="checkbox" checked />Midline</label
@@ -76,12 +86,36 @@
               <div id="scaleBar"></div>
             </div>
             <div id="tipTrack" hidden>
+              <div id="neighborStrip">
+                <button id="neighborPrev" class="neighbor">
+                  <canvas id="neighborPrevImage"></canvas><span id="neighborPrevNote"></span
+                  ><small id="neighborPrevTitle"></small>
+                </button>
+                <div class="reviewActions">
+                  <button id="backNeighbors" hidden>Back to neighbors</button>
+                  <small id="reviewFrame"></small
+                  ><button id="confirmNext" title="Save this suggestion and move one frame forward (C)">
+                    Confirm &amp; next ›
+                  </button>
+                </div>
+                <button id="neighborNext" class="neighbor">
+                  <canvas id="neighborNextImage"></canvas><span id="neighborNextNote"></span
+                  ><small id="neighborNextTitle"></small>
+                </button>
+              </div>
               <canvas
                 id="tipRail"
                 aria-label="Midline keyframes and suggested ranges. Click to seek."
               ></canvas>
               <div class="line">
                 <small id="tipStats"></small><span class="spacer"></span>
+                <button
+                  id="checkDirection"
+                  hidden
+                  title="Compare keyframes with a possible head–tail reversal"
+                ></button>
+                <button id="nextIssue" title="Next frame to review (R)"></button>
+                <button id="nextGap" title="Jump to the next unmarked stretch (G)"></button>
                 <button id="keyPrev" title="Previous keyframe">‹ Key</button>
                 <button id="keyNext" title="Next keyframe">Key ›</button>
               </div>
@@ -146,6 +180,10 @@
             <div class="label">
               Arenas <button id="add" class="link" data-icon="plus">Add arena</button>
             </div>
+            <div id="shapePicker" role="group" aria-label="Draw an arena">
+              <button data-shape="circle">Circle</button><button data-shape="ellipse">Ellipse</button
+              ><button data-shape="rect">Box</button><button data-shape="poly">Polygon</button>
+            </div>
             <div id="regions"></div>
             <div id="fields">
               <div class="split">
@@ -195,14 +233,22 @@
                 ><span id="tipStatus" class="tag"></span>
               </div>
               <p id="tipHint" aria-live="polite"></p>
+              <div class="tipPair" id="savedHistory">
+                <button id="tipUndo" title="Undo last saved edit (⌘Z / Ctrl+Z)">Undo</button
+                ><button id="tipRedo" title="Redo saved edit (⇧⌘Z / Ctrl+Shift+Z)">Redo</button>
+              </div>
               <div id="guideButtons" class="tipPair">
                 <button id="midPoints">Add midpoints</button><button id="traceAxis">Trace H → T</button>
               </div>
               <div id="guideDraft" hidden>
+                <small><span id="nodeCount"></span> points · Enter to save · Esc to cancel</small>
                 <div class="tipPair">
-                  <button id="undoNode">Undo point</button><button id="discardLine">Cancel</button>
+                  <button id="undoNode">Undo</button><button id="redoNode">Redo</button>
                 </div>
-                <button id="applyLine" class="primary">Use as keyframe</button>
+                <div class="tipPair">
+                  <button id="deleteNode">Delete point</button><button id="discardLine">Cancel</button>
+                </div>
+                <button id="applyLine" class="primary">Save keyframe</button>
               </div>
               <label id="sectionLabel"
                 ><input id="showSections" type="checkbox" />Show cross-sections</label
@@ -213,42 +259,47 @@
                 </div>
                 <div class="tipPair">
                   <button id="placeTips">Place H &amp; T</button
-                  ><button id="swapTips">Swap H / T</button>
+                  ><button id="swapTips" title="Reverse head and tail (X)">Swap H / T</button>
                 </div>
-                <button id="pinTips" class="primary">Confirm keyframe</button>
+                <div id="placeOnly">
+                  <button id="pinTips" class="primary">Confirm keyframe</button>
+                  <div class="tipPair">
+                    <button id="tipBlock">Mark unclear</button><button id="tipRemove">Remove key</button>
+                  </div>
+                  <button id="clearGuide" class="link">Reset to automatic midline</button>
+                </div>
+              </div>
+              <div id="matchTools">
+                <div class="line block"><b>Match nearby frames</b></div>
                 <div class="tipPair">
-                  <button id="tipBlock">Mark unclear</button><button id="tipRemove">Remove key</button>
+                  <select id="tipDir" aria-label="Propagation direction">
+                    <option value="both">Both ways</option>
+                    <option value="backward">Backward</option>
+                    <option value="forward">Forward</option></select
+                  ><select id="tipRadius" aria-label="Maximum distance from a keyframe">
+                    <option value="0">Key only</option>
+                    <option value="5">5 frames</option>
+                    <option value="15">15 frames</option>
+                    <option value="30">30 frames</option>
+                    <option value="60">60 frames</option>
+                    <option value="150">150 frames</option>
+                  </select>
                 </div>
-                <button id="clearGuide" class="link">Reset to automatic midline</button>
+                <label id="ghostLabel"><input type="checkbox" id="ghostTips" />Adjacent outlines</label>
+                <small id="ghostLegend" hidden
+                  >Dashed blue · previous &nbsp; / &nbsp; ochre · next</small
+                >
               </div>
-              <div class="line block"><b>Match nearby frames</b></div>
-              <div class="tipPair">
-                <select id="tipDir" aria-label="Propagation direction">
-                  <option value="both">Both ways</option>
-                  <option value="backward">Backward</option>
-                  <option value="forward">Forward</option></select
-                ><select id="tipRadius" aria-label="Maximum distance from a keyframe">
-                  <option value="0">Key only</option>
-                  <option value="5">5 frames</option>
-                  <option value="15">15 frames</option>
-                  <option value="30">30 frames</option>
-                  <option value="60">60 frames</option>
-                  <option value="150">150 frames</option>
-                </select>
+              <div id="editorExports">
+                <div class="tipPair">
+                  <button id="exportTips">Tips CSV</button><button id="exportKeys">Keys JSON</button>
+                </div>
+                <button id="exportAxes">Edited midlines CSV</button>
+                <small id="tipCaution"
+                  >H = head tip · T = tail tip. Dashed markers are estimates. Fits update automatically.
+                  Raw tracking stays unchanged.</small
+                >
               </div>
-              <label id="ghostLabel"><input type="checkbox" id="ghostTips" />Adjacent outlines</label>
-              <small id="ghostLegend" hidden>Dashed blue · previous &nbsp; / &nbsp; ochre · next</small>
-              <div class="tipPair">
-                <button id="tipUndo">Undo</button><button id="tipRedo">Redo</button>
-              </div>
-              <div class="tipPair">
-                <button id="exportTips">Tips CSV</button><button id="exportKeys">Keys JSON</button>
-              </div>
-              <button id="exportAxes">Edited midlines CSV</button>
-              <small id="tipCaution"
-                >H = head tip · T = tail tip. Dashed markers are estimates. Fits update automatically.
-                Raw tracking stays unchanged.</small
-              >
             </div>
             <div id="normalResults">
               <div class="line block">

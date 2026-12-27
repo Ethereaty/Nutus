@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from landmarks import match, normalize
+from landmarks import match, normalize, direction_checks
 
 
 def axis(i):
@@ -55,6 +55,19 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(r[4]["status"], "conflict")
         self.assertIsNone(r[4]["points"])
         self.assertEqual(r[5]["points"], other[5])
+
+    def test_check_direction_across_an_unmarked_interval(self):
+        # The skeleton reverses its storage order on every other frame.
+        pair = {0: [[30, 60], [130, 60]], 5: [[145, 65], [45, 65]]}
+        self.assertEqual(direction_checks(self.lines, pair, set()), [(0, 5)])
+        self.assertEqual(
+            direction_checks(self.lines, pair | {5: pair[5][::-1]}, set()), []
+        )
+        self.assertEqual(direction_checks(self.lines, pair | {2: None}, set()), [])
+        self.assertEqual(direction_checks(self.lines, pair, {3}), [])
+        for invalid in [None, self.lines[2] + 1000, np.zeros((50, 2))]:
+            self.lines[2] = invalid
+            self.assertEqual(direction_checks(self.lines, pair, set()), [])
 
     def test_interpolate_in_local_frame(self):
         r = self.run_match({0: [[40, 60], [125, 60]], 6: [[68, 66], [133, 66]]})
