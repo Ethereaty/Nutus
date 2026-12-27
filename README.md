@@ -57,6 +57,10 @@ Start with [scale calibration and dish boundaries](docs/guide.md#calibrate-and-c
 
 [User guide](docs/guide.md) · [Measurement limits](CAPABILITIES.md) · [中文说明](QUICKSTART.zh.md)
 
+## Reuse saved observations
+
+Run `python nutus.py export --clip-dir example-results/DSC_demo --out demo.sqlite` after tracking. The [offline example and data dictionary](docs/reuse.md) show how to join positions, masks, external contours and midlines by arena and source frame, assign known animal IDs and compute a custom shape metric without reopening the video.
+
 ## Versions
 
 This repository contains **0.2.2rc2** and a synthetic demonstration. The study used **0.2.1** with a separate research archive. The demonstration checks that the software runs. It cannot reproduce the animal study results. The [change log](CHANGELOG.md) describes which measurements can differ between versions.

@@ -607,6 +607,8 @@ def main():
     from calibration import add_arguments as add_calibration, calibrate
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command",required=True)
+    import reuse_export
+    reuse_export.add_parser(sub)
     add_track(sub.add_parser("track",help="Track one animal per arena"))
     add_calibration(sub.add_parser("calibrate",help="Estimate millimeters per pixel offline"))
     p = sub.add_parser("confirm",help="Generate a local arena and body-length confirmation page")
@@ -646,6 +648,9 @@ def main():
     try:
         a = parser.parse_args()
         if a.command=="track": track(a)
+        elif a.command=="export":
+            reuse_export.export(a)
+            print(a.out)
         elif a.command=="axes": centerlines(a)
         elif a.command=="window": output(a.out,compute_window(a))
         elif a.command=="calibrate": calibrate(a)

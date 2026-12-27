@@ -74,6 +74,10 @@ python nutus.py track --video animal.mov --arenas arenas.json --out clips/animal
 4. 运行 window 时按原记录填写 culture_group。只有确知来自研究培养群才填 study_culture。同属不能证明培养来源。混养来源的双皿需按皿分别运行窗口命令。
 5. 原始影像、确认页、质检报告、运行日志和自有配置都可能包含本地标识或研究内容，请与代码分开存放。
 
+## 离线复用
+
+运行 `python nutus.py export --clip-dir example-results/DSC_demo --out demo.sqlite`，可按区域和原始帧号一起读取位置、掩膜、外轮廓和中线。详见[数据字典与相对凹陷深度示例](docs/reuse.zh.md)。
+
 ## 解释边界
 
 默认窗口长 2.97 秒，采 15 个不同时间点。完整路径要求中间帧连续合格，净位移要求首尾合格。局部运动默认净移上限为 0.25 mm。侧立候选仅对声明为 Dugesia 或 Girardia 的样本开放，缺少同虫基线或匹配的光学壁带时仍不可判。分数不能替代新设备和新培养群上的人工验证。详见 [版本变化](CHANGELOG.md) 和 [行为清单](行为清单.md)。
