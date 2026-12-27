@@ -78,7 +78,7 @@
             <div id="tipTrack" hidden>
               <canvas
                 id="tipRail"
-                aria-label="Tip keyframes and suggested ranges. Click to seek."
+                aria-label="Midline keyframes and suggested ranges. Click to seek."
               ></canvas>
               <div class="line">
                 <small id="tipStats"></small><span class="spacer"></span>
@@ -182,7 +182,7 @@
             <div class="label">Arena</div>
             <select id="region" aria-label="Arena"></select>
             <div id="tipToggle" class="line">
-              <button id="toggleTips">Edit head &amp; tail</button>
+              <button id="toggleTips">Edit midline &amp; tips</button>
               <small id="tipSaved"></small>
             </div>
             <small id="fitInfo" hidden></small>
@@ -191,18 +191,35 @@
             >
             <div id="tipPanel" hidden>
               <div class="line">
-                <b>Tip keyframes</b><span class="spacer"></span><span id="tipStatus" class="tag"></span>
+                <b>Midline keyframes</b><span class="spacer"></span
+                ><span id="tipStatus" class="tag"></span>
               </div>
               <p id="tipHint" aria-live="polite"></p>
-              <div class="tipPair" id="chooseEnd">
-                <button id="headA">A is head</button><button id="headB">B is head</button>
+              <div id="guideButtons" class="tipPair">
+                <button id="midPoints">Add midpoints</button><button id="traceAxis">Trace H → T</button>
               </div>
-              <div class="tipPair">
-                <button id="placeTips">Place H &amp; T</button><button id="swapTips">Swap H / T</button>
+              <div id="guideDraft" hidden>
+                <div class="tipPair">
+                  <button id="undoNode">Undo point</button><button id="discardLine">Cancel</button>
+                </div>
+                <button id="applyLine" class="primary">Use as keyframe</button>
               </div>
-              <button id="pinTips" class="primary">Confirm keyframe</button>
-              <div class="tipPair">
-                <button id="tipBlock">Mark unclear</button><button id="tipRemove">Remove key</button>
+              <label id="sectionLabel"
+                ><input id="showSections" type="checkbox" />Show cross-sections</label
+              >
+              <div id="tipTools">
+                <div class="tipPair" id="chooseEnd">
+                  <button id="headA">A is head</button><button id="headB">B is head</button>
+                </div>
+                <div class="tipPair">
+                  <button id="placeTips">Place H &amp; T</button
+                  ><button id="swapTips">Swap H / T</button>
+                </div>
+                <button id="pinTips" class="primary">Confirm keyframe</button>
+                <div class="tipPair">
+                  <button id="tipBlock">Mark unclear</button><button id="tipRemove">Remove key</button>
+                </div>
+                <button id="clearGuide" class="link">Reset to automatic midline</button>
               </div>
               <div class="line block"><b>Match nearby frames</b></div>
               <div class="tipPair">
@@ -229,8 +246,8 @@
               </div>
               <button id="exportAxes">Edited midlines CSV</button>
               <small id="tipCaution"
-                >H = head tip · T = tail tip. Dashed markers are estimates. Only manual keys are saved.
-                Fits update automatically. Raw tracking stays unchanged.</small
+                >H = head tip · T = tail tip. Dashed markers are estimates. Fits update automatically.
+                Raw tracking stays unchanged.</small
               >
             </div>
             <div id="normalResults">

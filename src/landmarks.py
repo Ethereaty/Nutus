@@ -109,13 +109,6 @@ def anchor(line, points):
     return order, np.column_stack([stations, off])
 
 
-def resample(path):
-    arc = np.r_[0, np.linalg.norm(np.diff(path, axis=0), axis=1).cumsum()]
-    return np.column_stack(
-        [np.interp(np.linspace(0, arc[-1], 50), arc, col) for col in path.T]
-    )
-
-
 def inside(path, mask):
     xy = np.rint(path).astype(int)
     if (xy < 0).any() or (xy >= mask.shape[::-1]).any():
@@ -132,63 +125,15 @@ def contained(path, mask):
 
 
 def corrected(raw, points, mask):
-    """In crop coordinates, trim the old ends and smoothly enforce exact H/T constraints."""
-    points = np.asarray(points, dtype=float)
-    if not inside(points, mask):
-        return None, "outside_mask"
-    if raw is None:
-        return None, "no_midline"
-    idx = closest(raw, points)
-    if idx[0] > idx[1]:
-        raw = raw[::-1]
-        idx = 49 - idx
-    if np.allclose(raw[[0, -1]], points, atol=1e-6, rtol=0) and contained(raw, mask):
-        return raw.copy(), "oriented"
-    if idx[1] - idx[0] >= 5:
-        u = np.linspace(0, 1, 150)
-        curve = sample_at(raw, idx[0] + u * (idx[1] - idx[0]))
-        diff = points - curve[[0, -1]]
-        for end, dist in enumerate([u, 1 - u]):
-            span = np.clip(
-                2.2 * np.linalg.norm(diff[end]) / max(1, length(curve)), 0.16, 0.47
-            )
-            w = np.clip(1 - dist / span, 0, 1)
-            curve += diff[end] * (w * w * (3 - 2 * w))[:, None]
-        path = resample(curve)
-        path[[0, -1]] = points
-        if contained(path, mask):
-            return path, "refit"
-    # Fall back to a mask-constrained route biased towards the original axis.
-    import cv2
-    from scipy.ndimage import gaussian_filter1d
-    from skimage.graph import route_through_array
+    """Tips set the direction. Interior points come from the body sides."""
+    from midline_guides import fit
 
-    seeds = np.ones_like(mask, dtype=np.uint8)
-    cv2.polylines(seeds, [np.rint(raw).astype(np.int32)], False, 0, 1)
-    away = cv2.distanceTransform(seeds, cv2.DIST_L2, 5)
-    radius = cv2.distanceTransform(np.pad(mask, 1), cv2.DIST_L2, 5)[1:-1, 1:-1]
-    cost = np.where(mask, 1 + (away + radius.max()) / (1 + radius), np.inf)
-    start, end = np.rint(points[:, ::-1]).astype(int)
-    try:
-        chain, total = route_through_array(
-            cost, tuple(start), tuple(end), fully_connected=True
-        )
-    except ValueError:
-        return None, "no_route"
-    if not np.isfinite(total) or len(chain) < 3:
-        return None, "no_route"
-    coords = np.array(chain, dtype=float)[:, ::-1]
-    for sigma in (2.0, 1.0, 0.0):
-        smooth = (
-            gaussian_filter1d(coords, sigma, axis=0, mode="nearest")
-            if sigma
-            else coords.copy()
-        )
-        smooth[[0, -1]] = points
-        path = resample(smooth)
-        if contained(path, mask):
-            return path, "mask_route"
-    return None, "no_route"
+    path, method, _ = fit(mask, points)
+    return path, method
+
+
+def blank(status):
+    return dict(status=status, points=None, anchors=[], head_index=None)
 
 
 def match(
@@ -203,9 +148,6 @@ def match(
         raise ValueError("Choose a range of 0 to 150 frames and a valid direction.")
     if times is None:
         times = range(len(lines))
-
-    def blank(status):
-        return dict(status=status, points=None, anchors=[], head_index=None)
 
     result = [blank("missing" if line is None else "unmarked") for line in lines]
     proposals = {}
@@ -328,6 +270,7 @@ def review(db, folder, arena, body):
         raise ValueError("The saved keyframes belong to another run.")
     if body.get("saved_only") and not state["keys"]:
         return {}
+    state.setdefault("guides", {})
     change = body.get("change")
     if change is not None:
         if state["revision"] != body.get("revision"):
@@ -336,11 +279,30 @@ def review(db, folder, arena, body):
             raise ValueError("Invalid keyframe edit.")
         state.update(
             keys=change["keys"],
+            guides=change.get("guides", {}),
             direction=change["direction"],
             radius=change["radius"],
             revision=secrets.token_hex(8),
         )
     keys = normalize(state["keys"], len(lines), *bounds)
+    guides = {}
+    if not isinstance(state["guides"], dict):
+        raise ValueError("Invalid guide data.")
+    for frame, control in state["guides"].items():
+        if frame not in state["keys"] or state["keys"][frame] is None:
+            raise ValueError("A guide must have two tips.")
+        xy = np.asarray(control, dtype=float)
+        if (
+            xy.ndim != 2
+            or xy.shape[1] != 2
+            or not 1 <= len(xy) <= 48
+            or not np.isfinite(xy).all()
+            or (xy < 0).any()
+            or (xy >= bounds).any()
+        ):
+            raise ValueError("Use 1 to 48 distinct interior guide points.")
+        guides[int(frame)] = xy
+
     result = match(
         lines,
         keys,
@@ -351,7 +313,43 @@ def review(db, folder, arena, body):
         bounds=bounds,
     )
     from read_reuse import decode
+    from functools import lru_cache
+    from midline_guides import fit, propagate
 
+    @lru_cache(maxsize=6)
+    def image(i):
+        record = db.execute(
+            "SELECT * FROM observations WHERE arena=? AND source_frame=?", (arena, i)
+        ).fetchone()
+        mask, _, _ = decode(record)
+        if mask is None:
+            return None, None
+        return mask, np.array([record["x0"], record["y0"]])
+
+    def assign(item, path, method, sections, origin):
+        path = path + origin
+        path[[0, -1]] = item["points"]
+        arc = length(path)
+        item.update(
+            axis=path.tolist(),
+            axis_status=method,
+            arc_px=arc,
+            ratio=float(np.linalg.norm(path[-1] - path[0]) / arc),
+            sections=(np.asarray(sections) + origin).tolist() if len(sections) else [],
+        )
+
+    if guides:
+        propagate(
+            result,
+            keys,
+            guides,
+            image,
+            assign,
+            breaks,
+            times,
+            state["radius"],
+            state["direction"],
+        )
     # Resolve the nearest keyframes first. Follow the previous endpoint if a
     # branching skeleton jumps, but never move an explicit user mark.
     frames = sorted(
@@ -360,14 +358,12 @@ def review(db, folder, arena, body):
     )
     for i in frames:
         item = result[i]
-        record = db.execute(
-            "SELECT * FROM observations WHERE arena=? AND source_frame=?", (arena, i)
-        ).fetchone()
-        mask, _, raw = decode(record)
+        if item.get("axis_status"):
+            continue
+        mask, origin = image(i)
         item["axis_status"] = "no_mask"
         if mask is None:
             continue
-        origin = np.array([record["x0"], record["y0"]])
         pair = np.asarray(item["points"]) - origin
         if item["status"] == "suggested":
             size = length(lines[i])
@@ -399,18 +395,11 @@ def review(db, folder, arena, body):
                 result[i] = blank("review")
                 continue
             item["points"] = (pair + origin).tolist()
-        path, how = corrected(None if raw is None else raw - origin, pair, mask)
+        path, how, sections = fit(mask, pair)
         item["axis_status"] = how
         if path is not None:
-            path += origin
-            path[[0, -1]] = item["points"]
-            arc = length(path)
-            item.update(
-                axis=path.tolist(),
-                arc_px=arc,
-                ratio=float(np.linalg.norm(path[-1] - path[0]) / arc),
-            )
-    state["fit_version"] = "tip-refit-1"
+            assign(item, path, how, sections, origin)
+    state["fit_version"] = "paired-sections-2"
     if change is not None:
         file.parent.mkdir(parents=True, exist_ok=True)
         temp = file.with_suffix(".tmp")

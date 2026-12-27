@@ -199,7 +199,7 @@ $('history').onclick = async () => {
 $('guide').onclick = () =>
   dialog(
     'Getting started',
-    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Check head and tail tips</b><p>Open Edit head &amp; tail. Choose which end is the head, or click Place H &amp; T and mark the two visible tips. Drag markers to refine them. Confirm a suggested frame to pin it. Mark unclear stops matching across that frame. Estimates follow the midline and may drift. Drag either tip to refit the gold midline. Compare original midline shows the old path dashed. Use Edited midlines CSV to export the corrected path.</p><b>6. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
+    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Check head and tail tips</b><p>Open Edit midline &amp; tips. Choose which end is the head, or click Place H &amp; T and mark the two visible tips. Drag markers to refine them. Confirm a suggested frame to pin it. Mark unclear stops matching across that frame. Estimates follow the midline and may drift. Drag either tip to recompute the midpoints of paired sides. Use Add midpoints for one or more interior controls or Trace H → T to draw the whole curve. Select Use as keyframe to carry that shape into neighboring frames. Compare original midline shows the old path dashed. Use Edited midlines CSV to export the corrected path.</p><b>6. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
   );
 function theme(dark) {
   document.documentElement.classList.toggle('dark', dark);
@@ -387,6 +387,12 @@ $('region').onchange = () => {
   region();
 };
 function requestFrame(n) {
+  if (tips.locked()) {
+    stop();
+    toast('Save or cancel the midline before changing frames.');
+    $('frame').value = $('timeline').value = current;
+    return;
+  }
   if (!video) return;
   wanted = Math.max(0, Math.min(last(), Math.round(n)));
   if (!fetching) pump();

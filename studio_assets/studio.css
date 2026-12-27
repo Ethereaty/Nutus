@@ -940,3 +940,39 @@ progress {
   width: 100%;
   margin-top: 8px;
 }
+
+#sectionLabel {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 10px 0 8px;
+  font-size: 12px;
+}
+#guideButtons button {
+  background: var(--wash);
+  color: var(--accent);
+  border-color: transparent;
+}
+#clearGuide {
+  margin-top: 6px;
+}
+#tipPanel #tipHint {
+  min-height: 0;
+  margin: 6px 0 10px;
+}
+#tipPanel .block {
+  padding-top: 10px;
+  margin-top: 12px;
+}
+#tipPanel .tipPair {
+  margin-top: 6px;
+}
+#tipPanel button {
+  padding-block: 6px;
+}
+#tipToggle {
+  flex-wrap: wrap;
+}
+#tipToggle small {
+  font-size: 11px;
+}
