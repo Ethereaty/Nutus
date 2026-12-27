@@ -1,17 +1,18 @@
 :root {
-  --page: #f7f7f5;
+  --page: #f8f7f5;
   --paper: #fff;
-  --ink: #28292a;
-  --muted: #666869;
-  --line: #e3e3e0;
-  --stroke: #d6d6d2;
-  --soft: #f6f6f4;
-  --dots: #dcddd9;
-  --accent: #934917;
-  --wash: #fbecdc;
-  --violet: #584997;
-  --chart: #6152ad;
-  --btn: #29282b;
+  --ink: #2d2927;
+  --muted: #6c655f;
+  --line: #e8e4df;
+  --stroke: #d9d4ce;
+  --soft: #f7f5f2;
+  --dots: #e0dbd5;
+  --accent: #914e24;
+  --wash: #faecdd;
+  --signal: #9f4b36;
+  --control: #b96047;
+  --chart: #bd654c;
+  --btn: #302c2a;
   --btnText: white;
   --warn: #86541a;
   --warning: #fff8eb;
@@ -20,18 +21,19 @@
   color-scheme: light;
 }
 :root.dark {
-  --page: #25282d;
-  --paper: #30343b;
-  --ink: #f5f6f7;
-  --muted: #bec4c9;
-  --line: #454950;
-  --stroke: #5c6169;
-  --soft: #3c4147;
-  --dots: #414449;
+  --page: #252423;
+  --paper: #32302e;
+  --ink: #f8f5f1;
+  --muted: #cbc4bc;
+  --line: #494541;
+  --stroke: #666059;
+  --soft: #3e3a37;
+  --dots: #423f3b;
   --accent: #ffc482;
   --wash: #513d30;
-  --violet: #c3b4ff;
-  --chart: #baa6ff;
+  --signal: #ffb399;
+  --control: #e6997f;
+  --chart: #f3a187;
   --btn: #fdd199;
   --btnText: #34261e;
   --warning: #42382c;
@@ -135,7 +137,7 @@ button:disabled {
 button:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 2px solid var(--violet);
+  outline: 2px solid var(--control);
   outline-offset: 2px;
 }
 svg {
@@ -230,7 +232,7 @@ nav button,
   color: var(--muted);
 }
 .local i {
-  background: #8770cc;
+  background: var(--chart);
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -323,12 +325,12 @@ input[type='checkbox'] {
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--violet);
+  accent-color: var(--control);
 }
 .viewport {
   position: relative;
   height: clamp(335px, 45vh, 570px);
-  background: #222626;
+  background: #262422;
   overflow: hidden;
 }
 .viewport canvas {
@@ -381,7 +383,7 @@ input[type='checkbox'] {
   padding: 0;
   flex: 1;
   min-width: 64px;
-  accent-color: var(--violet);
+  accent-color: var(--control);
   cursor: pointer;
   margin: 0 10px;
   height: 22px;
@@ -412,14 +414,14 @@ input[type='checkbox'] {
 }
 #value {
   font-size: 17px;
-  color: var(--violet);
+  color: var(--signal);
   font-weight: 600;
 }
 #jump {
   font-size: 12px;
   padding: 5px 8px;
   border: none;
-  color: var(--violet);
+  color: var(--signal);
 }
 .label,
 .block {
@@ -546,7 +548,7 @@ label,
 }
 .meter div {
   height: 100%;
-  background: var(--violet);
+  background: var(--chart);
 }
 .meter .partial {
   background: #d99040;
@@ -618,7 +620,7 @@ dialog form button {
 progress {
   width: 100%;
   margin-top: 14px;
-  accent-color: var(--violet);
+  accent-color: var(--control);
 }
 #error {
   padding: 10px 14px;
@@ -634,7 +636,7 @@ progress {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #29282b;
+  background: #302c2a;
   color: white;
   border-radius: 10px;
   padding: 10px 18px;
