@@ -28,6 +28,10 @@ The **centroid** tracks where the worm goes. Comparing **outlines** between fram
 
 The chart in the animation divides the straight-line distance between the ends of the midline by the distance along it. A straight midline gives a ratio of 1. As the body bends, the ratio falls.
 
+### Does shape help identify curls in animal recordings?
+
+In the [discovery analysis](CAPABILITIES.md), adding shape measurements to motion and image-change features raised ROC AUC from **0.825 to 0.936** across 88 consensus windows from 34 animals. The gain depended on the baseline. With a [stronger baseline](能力与使用边界.md), the interval for the AUC difference included zero. The synthetic example below illustrates the measurements and cannot reproduce the animal study.
+
 ## Try it on the two-dish recording
 
 <p align="center">
