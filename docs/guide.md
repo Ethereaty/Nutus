@@ -138,3 +138,11 @@ The RC tracking report can use an exact native PTS seek after verifying the sour
 ## Distribution and provenance
 
 The MIT notice is in [LICENSE](../LICENSE). The original component inventory in `SOURCE_COMPONENTS.tsv` describes source ancestry. Use `SHA256SUMS` for the files in this version. Use [CITATION.txt](../CITATION.txt) to identify the software version. Keep experimental data, logs and local configurations outside the repository. The supplied CI workflow exercises synthetic inputs only.
+
+## Practice tracing a path
+
+Open [the tracing page](../annotate/index.html) from a local copy of the repository. The two practice tasks use original illustrations. They teach the controls and do not test anatomical accuracy. Select points along the body in order, then choose **Next** to save. Use **Unclear** for an ambiguous path. Export a CSV before replacing tasks or moving to another computer.
+
+For your own recordings, work in a private copy of the `annotate` folder. In `data.js`, give each task a new unique `id`, its `image` filename, and the original crop width `w` and height `h` in pixels. Omit `illustration`. To supply context, add a local `video` filename and a numeric `target` time in seconds. Without a target, older tasks keep their 3.003-second setting. Video controls appear only for tasks with a video. Keep all identifying information and study files out of public commits.
+
+Earlier exercise IDs refer to different images. To revisit earlier traces, use the [matching version of the tracing folder](https://github.com/Ethereaty/Nutus/tree/0698ee9/annotate) and keep the original image dimensions.

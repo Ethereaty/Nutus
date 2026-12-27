@@ -157,9 +157,15 @@
 
   <aside class="panel" aria-label="Tracing tools">
     <div class="panelScroll">
-      <video id="contextVideo" controls playsinline preload="metadata" style="width:100%;background:#151515"></video>
-      <button type="button" onclick="const v=document.getElementById('contextVideo');v.pause();v.currentTime=90*1001/30000">Return to target frame (3.003 s)</button>
-      <p>Watch three seconds before and after the target frame. Trace the path in order, adding points at bends. Focus on which segment continues through each crossing.</p>
+      <div id="practiceNote" hidden>
+        <b>Practice illustration</b>
+        <p>Trace the body from one end to the other. Add points along the bends. These drawings are for learning the controls.</p>
+      </div>
+      <div id="clipSection" hidden>
+        <video id="contextVideo" controls playsinline preload="metadata" style="width:100%;background:#151515"></video>
+        <button id="targetFrame" type="button">Return to target frame</button>
+        <p>Review the video before and after the target frame. Follow the same body segment through each crossing.</p>
+      </div>
       <div class="row"><span class="label">Task ID</span><code id="tid" class="idv">—</code></div>
       <div class="row"><span class="label">Status</span><span id="badge" class="badge badge-draft">Draft</span></div>
       <div class="row"><span class="label">Count</span><span><b id="pcount">0</b> <span class="muted">points</span></span></div>
@@ -225,6 +231,9 @@
       var w = Number(t.w), h = Number(t.h);
       tasks.push({
         id: String(t.id),
+        video: t.video ? String(t.video) : '',
+        target: Number.isFinite(t.target) && t.target >= 0 ? t.target : 90 * 1001 / 30000,
+        illustration: t.illustration === true,
         image: (t.image === undefined || t.image === null) ? '' : String(t.image),
         w: isFinite(w) && w > 0 ? w : 0,
         h: isFinite(h) && h > 0 ? h : 0
@@ -537,7 +546,17 @@
     var n = tasks.length;
     cur = ((i % n) + n) % n;
     var t = tasks[cur];
-    var clip=document.getElementById("contextVideo");clip.pause();clip.src=RAW[cur].video;clip.load();
+    var clip = document.getElementById("contextVideo");
+    clip.pause();
+    document.getElementById("clipSection").hidden = !t.video;
+    document.getElementById("practiceNote").hidden = !t.illustration;
+    if (t.video) clip.src = t.video;
+    else clip.removeAttribute("src");
+    clip.load();
+    document.getElementById("targetFrame").onclick = function () {
+      clip.pause();
+      if (t.video && clip.readyState >= 1) clip.currentTime = t.target;
+    };
 
     baseW = t.w || 800;
     baseH = t.h || 600;

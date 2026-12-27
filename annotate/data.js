@@ -1,1 +1,5 @@
-const TASKS = [{"id": "left", "image": "left.png", "video": "left.mp4", "w": 600, "h": 360}, {"id": "right", "image": "right.png", "video": "right.mp4", "w": 600, "h": 360}];
+// Illustrated practice tasks. A local video and target time in seconds are optional.
+const TASKS = [
+  {id: 'amber', image: 'amber.svg', w: 600, h: 360, illustration: true},
+  {id: 'saffron', image: 'saffron.svg', w: 600, h: 360, illustration: true}
+];

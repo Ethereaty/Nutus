@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" width="600" height="360" role="img"><title>Flatworm tracing practice · Saffron</title>
+<rect width="600" height="360" fill="#fffaf1"/>
+<g stroke-linejoin="round" stroke-linecap="round">
+<path d="M80 124 C85 99 116 96 138 76 C150 65 162 66 161 78 C159 95 162 105 179 114 C220 137 249 114 302 99 C380 78 435 102 454 145 C473 187 450 235 467 255 C482 273 511 279 532 274 Q545 273 536 282 C487 316 422 296 405 258 C391 224 404 193 375 176 C344 157 303 184 267 201 C209 228 174 202 151 186 C128 171 115 199 102 193 C92 188 99 171 90 152 Q78 136 80 124Z" fill="#edb35f" stroke="#503c33" stroke-width="4"/>
+<path d="M92 123 C101 103 126 100 151 79 C142 113 170 140 213 139 C266 138 344 74 409 118 C459 152 431 236 458 262 Q479 283 518 282 C469 299 427 277 419 249 C410 216 423 178 380 164 C339 150 298 174 265 189 C192 222 153 145 111 179 C116 168 85 141 92 123Z" fill="#ffe2a7"/>
+<g transform="translate(127 131) rotate(-72)">
+<ellipse cx="-18" cy="0" rx="10" ry="12" fill="#fff6df"/><ellipse cx="18" cy="0" rx="10" ry="12" fill="#fff6df"/>
+<ellipse cx="-16" cy="0" rx="5.4" ry="7" fill="#433638"/><ellipse cx="16" cy="0" rx="5.4" ry="7" fill="#433638"/>
+<circle cx="-17" cy="-2" r="2" fill="white"/><circle cx="15" cy="-2" r="2" fill="white"/>
+<path d="M-7 14Q0 22 7 14" fill="none" stroke="#503c33" stroke-width="4"/>
+<path d="M-32 11h6M26 11h6" stroke="#ce8267" stroke-width="6"/>
+</g>
+<g fill="#af7345"><circle cx="256" cy="125" r="2"/><circle cx="271" cy="120" r="3"/><circle cx="356" cy="99" r="3"/><circle cx="364" cy="102" r="1.6"/><circle cx="415" cy="120" r="3"/><circle cx="424" cy="125" r="2"/><circle cx="448" cy="163" r="2.6"/><circle cx="445" cy="173" r="2"/><circle cx="440" cy="264" r="2.7"/></g>
+</g>
+</svg>

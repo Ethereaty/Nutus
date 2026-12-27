@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" width="600" height="360" role="img"><title>Flatworm tracing practice · Amber</title>
+<rect width="600" height="360" fill="#fffaf1"/><g transform="translate(25 64)"><g stroke-linecap="round" stroke-linejoin="round">
+ <path id="animal" d="M52 191 C81 193 109 175 132 151 C165 115 187 97 232 96 C277 95 300 118 337 108 C359 102 373 88 374 79 C374 70 356 65 358 55 C360 44 379 46 400 40 C420 35 437 24 451 28 C467 32 475 50 482 68 C489 86 506 99 499 109 C492 119 474 107 464 111 C451 117 444 145 416 165 C377 193 334 193 286 181 C251 172 224 155 196 160 C163 165 144 193 111 201 C85 208 61 201 51 196 Q46 192 52 191Z" fill="#edb35f" stroke="#503c33" stroke-width="3.6"/>
+ <path d="M68 195 C119 189 141 152 173 129 C219 96 259 113 291 122 C327 132 363 125 383 95 C398 73 375 64 371 56 C393 58 432 33 448 36 C467 39 470 74 490 99 C465 86 449 111 438 126 C413 161 380 174 348 174 C298 174 262 146 218 146 C168 146 139 205 68 195Z" fill="#ffe1a3"/>
+ <path d="M137 177 C164 149 190 128 217 127 C252 124 286 144 318 145 C355 147 383 124 398 104 C385 138 351 162 309 155 C265 147 222 114 173 153Z" fill="#f2c781"/>
+ <path d="M371 55 C399 53 432 33 447 36 M457 39 Q465 44 468 54 M390 142 Q401 136 409 127" stroke="#fff2cd" stroke-width="4" fill="none"/>
+ <g fill="#a66a39" opacity=".67">
+ <circle cx="167" cy="130" r="2.4"/><circle cx="182" cy="126" r="3"/><circle cx="199" cy="115" r="1.7"/><circle cx="224" cy="106" r="2.5"/><circle cx="231" cy="111" r="1.6"/><circle cx="277" cy="126" r="2.2"/><circle cx="285" cy="121" r="1.8"/><circle cx="311" cy="172" r="2.5"/><circle cx="320" cy="170" r="1.6"/><circle cx="357" cy="180" r="2.5"/><circle cx="374" cy="176" r="1.8"/><circle cx="387" cy="164" r="3"/><circle cx="413" cy="150" r="2.2"/><circle cx="423" cy="133" r="3"/><circle cx="430" cy="136" r="1.6"/>
+ </g>
+ <g transform="translate(432 70) rotate(21)">
+ <g fill="#fff4d8"><ellipse cx="-20" cy="0" rx="9.7" ry="12"/><ellipse cx="20" cy="0" rx="9.7" ry="12"/></g>
+ <g fill="#453739"><ellipse cx="-18" cy="0" rx="5.4" ry="7"/><ellipse cx="18" cy="0" rx="5.4" ry="7"/></g>
+ <g fill="white"><circle cx="-19.5" cy="-2.5" r="1.9"/><circle cx="16.5" cy="-2.5" r="1.9"/></g>
+ <path d="M-34 10h7 M27 10h7" stroke="#ce8267" stroke-width="6"/>
+ <path d="M-8 13 Q0 23 8 13" fill="none" stroke="#503c33" stroke-width="3.5"/>
+ </g>
+</g></g>
+</svg>
