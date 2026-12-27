@@ -105,7 +105,7 @@ def reference_track(a, tracked, video_hash=None):
     return meta
 
 
-def track(a):
+def track(a, *, source=None):
     from calibration import load_scale
     from media import VideoSource
     from portable_tracking import setup, supplied_geometry, write_tracking
@@ -113,7 +113,8 @@ def track(a):
     from confirmed_arenas import read_arenas
     from copy import copy
     import shutil
-    source = VideoSource(a.video,a.sequence_fps,videotoolbox=getattr(a,"videotoolbox",False))
+    if source is None:
+        source = VideoSource(a.video,a.sequence_fps,videotoolbox=getattr(a,"videotoolbox",False))
     profile=getattr(a,"tracking_profile","auto")
     bg_mode=getattr(a,"background_mode","standard")
     if profile!="auto" and a.portable:
@@ -608,6 +609,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command",required=True)
     import reuse_export
+    import studio
+    studio.add_parser(sub)
     reuse_export.add_parser(sub)
     add_track(sub.add_parser("track",help="Track one animal per arena"))
     add_calibration(sub.add_parser("calibrate",help="Estimate millimeters per pixel offline"))
@@ -648,6 +651,7 @@ def main():
     try:
         a = parser.parse_args()
         if a.command=="track": track(a)
+        elif a.command=="studio": studio.launch(a)
         elif a.command=="export":
             reuse_export.export(a)
             print(a.out)

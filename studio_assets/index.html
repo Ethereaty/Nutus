@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nutus Studio · Flatworm tracking</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/studio.css" />
+    <script defer src="/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <div class="brand"><img src="/logo.svg" alt="" /><b>Nutus</b>&nbsp;Studio</div>
+        <nav>
+          <button id="work">Workspace</button><button id="history">Runs</button
+          ><button id="guide">Guide</button>
+        </nav>
+        <div class="spacer"></div>
+        <span class="local"><i></i> Local only</span
+        ><button id="theme" title="Toggle dark mode" data-icon="moon"></button>
+        <button class="primary" id="open" data-icon="open">Open video</button>
+      </div>
+    </header>
+    <main>
+      <div class="headline">
+        <h1 id="name">New analysis</h1>
+        <span id="type" class="tag"></span><small id="spec"></small>
+        <div class="spacer"></div>
+        <button id="demo" hidden data-icon="film">Example</button
+        ><button id="folder" data-icon="folder">Show in folder</button>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <div id="empty" hidden>
+        <img src="/logo.svg" alt="" />
+        <h1>Start with a recording</h1>
+        <p>Open a video, set the scale and draw one arena per animal.</p>
+        <button id="new" class="primary" data-icon="open">Choose a video</button
+        ><small>MOV, MP4, AVI, MKV and more. Videos stay on this computer.</small>
+      </div>
+      <div class="layout" hidden id="layout">
+        <div class="maincol">
+          <section id="player">
+            <div class="toolbar" id="tools">
+              <div id="editTools" class="group">
+                <button data-tool="select" data-icon="pointer" title="Select or move"></button>
+                <button data-tool="circle" data-icon="circle" title="Circle"></button>
+                <button data-tool="ellipse" data-icon="ellipse" title="Ellipse"></button>
+                <button data-tool="rect" data-icon="rect" title="Rectangle"></button>
+                <button data-tool="poly" data-icon="poly" title="Polygon"></button>
+                <button id="finish" hidden>Close polygon</button>
+                <span class="sep"></span>
+                <button data-tool="scale" data-icon="ruler" title="Calibrate scale"></button>
+                <button data-tool="body" data-icon="body" title="Measure body length"></button>
+                <button id="undo" data-icon="undo" title="Undo"></button>
+              </div>
+              <div id="viewTools" class="group">
+                <label><input id="showCenter" type="checkbox" checked />Centroid</label
+                ><label><input id="showMask" type="checkbox" checked />Outline</label
+                ><label><input id="showAxis" type="checkbox" checked />Midline</label
+                ><label><input id="showPath" type="checkbox" />Trail</label
+                ><label><input type="checkbox" id="showROI" />Arena</label>
+              </div>
+              <div class="spacer"></div>
+              <div class="group">
+                <button id="minus" data-icon="minus" title="Zoom out"></button
+                ><button id="zoom" title="Fit video">100%</button
+                ><button id="plus" data-icon="plus" title="Zoom in"></button
+                ><button id="focus" data-icon="focus" title="Fit selected arena"></button>
+              </div>
+            </div>
+            <div class="viewport" id="viewport">
+              <canvas id="image" aria-label="Source video with tracking overlays"></canvas>
+              <div id="frameTag"></div>
+              <div id="scaleBar"></div>
+            </div>
+            <div class="strip">
+              <button id="play" class="round" data-icon="play" title="Play or pause"></button
+              ><button id="prev" data-icon="prev" title="Previous frame"></button
+              ><button id="next" data-icon="next" title="Next frame"></button
+              ><span id="clock" class="mono"></span>
+              <input
+                type="range"
+                id="timeline"
+                min="0"
+                max="0"
+                value="0"
+                aria-label="Source frame"
+              /><input id="frame" type="number" min="0" value="0" aria-label="Go to frame" /><small
+                id="count"
+              ></small>
+            </div>
+          </section>
+          <section id="chartBox">
+            <div class="line">
+              <h2>Time series</h2>
+              <select id="metric" aria-label="Measurement"></select
+              ><span class="spacer"></span><b id="value" class="mono"></b>
+            </div>
+            <canvas id="chart" aria-label="Click the trace to inspect a frame"></canvas>
+            <div class="line note">
+              <span id="metricNote"></span><span class="spacer"></span
+              ><button id="jump" data-icon="focus">Go to maximum</button>
+            </div>
+          </section>
+          <section id="tips">
+            <h2 id="instruction"></h2>
+            <p id="explain"></p>
+            <div class="line">
+              <button id="loadConfig" data-icon="folder">Load settings</button
+              ><button id="saveConfig" data-icon="down">Save settings</button
+              ><input hidden id="configFile" type="file" accept=".json" />
+            </div>
+          </section>
+        </div>
+        <aside>
+          <section id="settings">
+            <div class="line">
+              <h2>Analysis settings</h2>
+              <span class="spacer"></span><button id="back" class="link">Back to results</button>
+            </div>
+            <div class="label">
+              Spatial scale <button id="lineScale" data-icon="ruler" class="link">Calibrate</button>
+            </div>
+            <div class="unit">
+              <input
+                type="number"
+                id="scale"
+                min="0"
+                step="any"
+                placeholder="Millimeters per pixel"
+              /><small>mm/px</small>
+            </div>
+            <div class="label">
+              Arenas <button id="add" class="link" data-icon="plus">Add arena</button>
+            </div>
+            <div id="regions"></div>
+            <div id="fields">
+              <div class="split">
+                <label>Arena ID<input id="idField" autocomplete="off" /></label
+                ><label>Body length (mm)<input type="number" id="length" min="0" step="any" /></label>
+              </div>
+              <div class="line">
+                <small id="mode"></small><span class="spacer"></span
+                ><button class="link" id="lineBody">Measure</button>
+              </div>
+            </div>
+            <div class="label">Background <button class="link" id="clearBG">Remove</button></div>
+            <button id="background" data-icon="photo"></button>
+            <small id="bgNote"></small>
+            <div class="label">Measurements</div>
+            <select id="purpose">
+              <option value="shape">Position, outline and midline</option>
+              <option value="outline">Position and outline</option>
+              <option value="position">Position only</option>
+            </select>
+            <small id="scope"></small>
+            <div class="actions">
+              <button id="preview">Preview</button
+              ><button class="primary" id="run" data-icon="play">Run analysis</button>
+            </div>
+            <small id="check"></small>
+          </section>
+          <section id="results">
+            <div class="line">
+              <h2>Results</h2>
+              <span class="spacer"></span
+              ><button class="link" id="edit" data-icon="edit">Edit settings</button>
+            </div>
+            <div class="label">Arena</div>
+            <select id="region" aria-label="Arena"></select>
+            <div class="line block">
+              <b>Coverage</b><span class="spacer"></span><small id="totals"></small>
+            </div>
+            <div id="coverage"></div>
+            <div class="line block">
+              <b>Frame details</b><span class="spacer"></span><small id="source"></small>
+            </div>
+            <div id="metrics"></div>
+            <div class="note" id="reason"></div>
+            <div class="line block"><b>Export</b></div>
+            <div class="downloads">
+              <button data-file="metrics.csv" data-icon="down">Frame CSV</button
+              ><button data-file="data.sqlite" data-icon="db">SQLite</button>
+            </div>
+            <button class="link" id="geometry" data-file="arenas.json">Download arena settings</button>
+            <button id="full" class="primary">Analyze full video</button>
+          </section>
+          <section class="warn" id="warn"></section>
+        </aside>
+      </div>
+      <footer><span>Nutus Studio · Local build</span><span id="outPath"></span></footer>
+    </main>
+    <dialog id="modal">
+      <form method="dialog">
+        <div class="line">
+          <h2 id="title"></h2>
+          <span class="spacer"></span><button title="Close" data-icon="x"></button>
+        </div>
+      </form>
+      <div id="content"></div>
+    </dialog>
+    <dialog id="progress">
+      <h2 id="stage">Preparing analysis</h2>
+      <progress></progress>
+      <p id="stageNote"></p>
+      <button id="stop">Stop analysis</button>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+  </body>
+</html>

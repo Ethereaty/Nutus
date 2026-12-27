@@ -12,3 +12,7 @@ project.yaml
 !examples/synthetic/DSC_demo.MOV
 !annotate/left.mp4
 !annotate/right.mp4
+
+nutus-results/
+*.app/
+*.sqlite

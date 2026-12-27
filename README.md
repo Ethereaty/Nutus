@@ -49,6 +49,10 @@ Open `example-results/report.html` to check the outlines against the video. The 
 
 For the underlying numbers, see `example-results/DSC_demo/measurements.csv`. A blank field means the measurement was unavailable. The `axes/` folder holds the 50-point midlines.
 
+## Nutus Studio
+
+After installation, run `python nutus.py studio` for the English local workbench. [Choose a video, draw arenas and review measurements](docs/studio.md) without writing a project file.
+
 ## Using your own recordings
 
 For one animal or several, run `python nutus.py confirm --video animal.mov --manual --out confirm.html`. Open the page and add one separate region per animal. Mix circles, ellipses, rectangles and simple polygons, including concave outlines. Animals sharing a region cannot be tracked individually.
