@@ -199,7 +199,7 @@ $('history').onclick = async () => {
 $('guide').onclick = () =>
   dialog(
     'Getting started',
-    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Check head and tail tips</b><p>Open Edit head &amp; tail. Choose which end is the head, or click Place H &amp; T and mark the two visible tips. Drag markers to refine them. Confirm a suggested frame to pin it. Mark unclear stops matching across that frame. Estimates follow the midline and may drift. Export edits separately using Tips CSV.</p><b>6. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
+    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Check head and tail tips</b><p>Open Edit head &amp; tail. Choose which end is the head, or click Place H &amp; T and mark the two visible tips. Drag markers to refine them. Confirm a suggested frame to pin it. Mark unclear stops matching across that frame. Estimates follow the midline and may drift. Drag either tip to refit the gold midline. Compare original midline shows the old path dashed. Use Edited midlines CSV to export the corrected path.</p><b>6. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
   );
 function theme(dark) {
   document.documentElement.classList.toggle('dark', dark);
@@ -377,6 +377,7 @@ async function region() {
   if (editing || active()?.id !== name) return;
   rows = s;
   requestFrame(current);
+  tips.restore();
   drawChart();
 }
 $('region').onchange = () => {
@@ -574,7 +575,7 @@ function draw() {
     }
     if ($('showMask').checked && state.config.purpose !== 'position')
       for (let c of layer.contours) stroke(c, '#b67468', true, 2);
-    if ($('showAxis').checked && layer.line) stroke(layer.line, '#e7cb95', false, 2.3);
+    tips.midline(g, stroke);
     if ($('showCenter').checked && layer.x != null) dot(layer.x, layer.y, 4.8, '#fff');
     tips.draw(g, z);
   }
@@ -620,7 +621,7 @@ function numbers() {
       ['Relative depth', fmt(r[2], 4)],
     );
   }
-  if (state.config.purpose === 'shape') lines.push(['Chord / arc', fmt(r[3], 4)]);
+  if (state.config.purpose === 'shape') lines.push(['Chord / arc', fmt(tips.ratio(current, r[3]), 4)]);
   $('metrics').innerHTML = lines
     .map(([l, v]) => '<div class="stat"><span>' + l + '</span><b>' + v + '</b></div>')
     .join('');
@@ -643,7 +644,7 @@ function drawChart() {
   if (editing || !rows.length) return;
   const [g, w, h] = canvas('chart'),
     k = +$('metric').value;
-  const a = rows.map((r) => r[k]),
+  const a = rows.map((r, i) => (k === 3 ? tips.ratio(i, r[k]) : r[k])),
     end = rows.at(-1)[0] || 1;
   const css = getComputedStyle(document.documentElement),
     color = (name) => css.getPropertyValue('--' + name);
@@ -662,7 +663,12 @@ function drawChart() {
   $('jump').disabled = peak < 0;
   $('jump').onclick = () => navigate(peak);
   text('value', a[current] == null ? 'Missing' : fmt(a[current], 4) + ' ' + fields[k][1]);
-  text('metricNote', fields[k][2] + ' · Time (s)');
+  text(
+    'metricNote',
+    fields[k][2] +
+      (k === 3 && tips.hasEdits() ? ' · Includes tip edits and suggestions' : '') +
+      ' · Time (s)',
+  );
   if (peak < 0) {
     g.fillStyle = color('muted');
     g.textAlign = 'center';

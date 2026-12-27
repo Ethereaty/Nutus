@@ -923,3 +923,20 @@ progress {
 #tipSaved {
   font-size: 11px;
 }
+
+#fitInfo {
+  color: var(--signal);
+  font-weight: 600;
+  margin-top: 10px;
+}
+#tipCompareWrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0 10px;
+  font-size: 12px;
+}
+#exportAxes {
+  width: 100%;
+  margin-top: 8px;
+}

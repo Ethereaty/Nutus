@@ -100,3 +100,35 @@ class MatchingTests(unittest.TestCase):
         far = match(lines, {0: [[25, 25], [250, 200]]})
         self.assertEqual(far[0]["status"], "manual")
         self.assertIsNone(far[1]["points"])
+
+
+class AxisEditTests(unittest.TestCase):
+    def test_inward_tip_updates_curve_and_neighbors(self):
+        from landmarks import corrected, match
+
+        lines = [axis(i) for i in range(3)]
+        pts = [[30, 60], [105, 51]]
+        matches = match(lines, {0: pts})
+        for i, item in enumerate(matches):
+            self.assertEqual(item["status"], "manual" if not i else "suggested")
+            mask = np.ones((160, 200), np.uint8)
+            path, method = corrected(lines[i], item["points"], mask)
+            self.assertEqual(path.shape, (50, 2))
+            np.testing.assert_allclose(path[[0, -1]], np.array(pts) + [3 * i, i])
+            self.assertLess(path[:, 0].max(), 110 + 3 * i)
+            np.testing.assert_allclose(path[10, 1], 60 + i, atol=0.15)
+            self.assertLess(np.linalg.norm(np.diff(path, axis=0), axis=1).sum(), 95)
+
+    def test_reversal_and_mask_barriers(self):
+        from landmarks import corrected
+
+        mask = np.ones((160, 200), np.uint8)
+        line = axis(0)
+        rev, _ = corrected(line, line[[-1, 0]], mask)
+        np.testing.assert_allclose(rev, line[::-1])
+        mask[:, 75:80] = 0
+        path, method = corrected(line, [[30, 60], [120, 60]], mask)
+        self.assertIsNone(path)
+        path, method = corrected(line, [[75, 60], [120, 60]], mask)
+        self.assertIsNone(path)
+        self.assertEqual(method, "outside_mask")

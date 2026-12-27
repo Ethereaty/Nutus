@@ -185,6 +185,10 @@
               <button id="toggleTips">Edit head &amp; tail</button>
               <small id="tipSaved"></small>
             </div>
+            <small id="fitInfo" hidden></small>
+            <label id="tipCompareWrap" hidden
+              ><input id="compareRaw" type="checkbox" /> Compare original midline</label
+            >
             <div id="tipPanel" hidden>
               <div class="line">
                 <b>Tip keyframes</b><span class="spacer"></span><span id="tipStatus" class="tag"></span>
@@ -223,9 +227,10 @@
               <div class="tipPair">
                 <button id="exportTips">Tips CSV</button><button id="exportKeys">Keys JSON</button>
               </div>
+              <button id="exportAxes">Edited midlines CSV</button>
               <small id="tipCaution"
-                >H = head tip · T = tail tip. Dashed markers are estimates. Only manual edits are saved.
-                Raw tracking stays unchanged.</small
+                >H = head tip · T = tail tip. Dashed markers are estimates. Only manual keys are saved.
+                Fits update automatically. Raw tracking stays unchanged.</small
               >
             </div>
             <div id="normalResults">
@@ -238,7 +243,7 @@
               </div>
               <div id="metrics"></div>
               <div class="note" id="reason"></div>
-              <div class="line block"><b>Export</b></div>
+              <div class="line block"><b>Original data</b></div>
               <div class="downloads">
                 <button data-file="metrics.csv" data-icon="down">Frame CSV</button
                 ><button data-file="data.sqlite" data-icon="db">SQLite</button>

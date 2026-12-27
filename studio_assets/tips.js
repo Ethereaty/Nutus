@@ -27,14 +27,83 @@ function createTipEditor() {
       direction: data.state.direction,
     });
   const colors = ['#965449', '#465d78'];
-  let labelPoints = [];
+  let labelPoints = [],
+    applied = null;
+  const correctedRow = (i) => (data || applied)?.rows[i];
+  function restoreDisplay() {
+    const r = correctedRow(current);
+    const edited = Boolean(r?.points);
+    show('tipCompareWrap', edited && !!layer?.line);
+    show('fitInfo', edited);
+    if (edited) {
+      const why = {
+        outside_mask: 'A tip is outside the mask. Adjust it to refit.',
+        no_route: 'No connected path through this mask.',
+        no_mask: 'No usable mask.',
+        no_midline: 'No original midline to refit.',
+      };
+      text(
+        'fitInfo',
+        r.axis
+          ? (r.status === 'manual' ? 'Edited' : 'Suggested') +
+              ' midline · ' +
+              fmt(r.arc_px * state.summary.scale, 3) +
+              ' mm · Chord / arc ' +
+              fmt(r.ratio, 4)
+          : why[r.axis_status] || 'No valid fit.',
+      );
+    }
+  }
+  async function restore() {
+    const id = session;
+    const result = await api('tips', { arena: active().id, saved_only: true });
+    if (id !== session || !result?.rows) return;
+    applied = result;
+    draw();
+    numbers();
+    drawChart();
+  }
+  function ratio(i, original) {
+    const row = correctedRow(i);
+    return row?.points ? (row.ratio ?? null) : original;
+  }
+  function midline(g, stroke) {
+    const row = correctedRow(current);
+    restoreDisplay();
+    if (!$('showAxis').checked || !layer?.line) return;
+    if (!row?.points && !moving) {
+      stroke(layer.line, '#e7cb95', false, 2.3);
+      return;
+    }
+    if ($('compareRaw').checked) {
+      g.save();
+      g.setLineDash([5 / factor(), 5 / factor()]);
+      stroke(layer.line, '#f8f7f0', false, 1.5);
+      g.restore();
+    }
+    if (moving) {
+      // Live preview only. The saved path is recomputed inside the mask.
+      const line = row.axis || (row.head_index === 49 ? [...layer.line].reverse() : layer.line);
+      const preview = line.map((pt, i) =>
+        pt.map((v, j) => {
+          let t = moving.i ? 49 - i : i;
+          let q = Math.max(0, 1 - t / 19);
+          return v + q * q * (3 - 2 * q) * (moving.points[moving.i][j] - line[moving.i ? 49 : 0][j]);
+        }),
+      );
+      stroke(preview, '#e7cb95', false, 2.5);
+    } else if (row?.axis) stroke(row.axis, '#e7cb95', false, 2.5);
+  }
   const available = () => data && !writing && !editing && layer && data.state.arena === active()?.id;
   const ghosts = () => !!data && $('ghostTips').checked;
   const keys = () =>
     Object.keys(data.state.keys)
       .map(Number)
       .sort((a, b) => a - b);
-  function close() {
+  function close(keep = false) {
+    applied = keep ? data : null;
+    show('tipCompareWrap', false);
+    show('fitInfo', false);
     session++;
     data = placing = moving = null;
     past = [];
@@ -51,8 +120,10 @@ function createTipEditor() {
   async function toggle() {
     stop();
     if (data) {
-      close();
+      close(true);
       draw();
+      numbers();
+      drawChart();
       return;
     }
     if (!active() || !layer || !rows.length) return;
@@ -62,12 +133,14 @@ function createTipEditor() {
       const response = await api('tips', { arena: active().id });
       if (id !== session) return;
       data = response;
+      applied = data;
       show('tipTrack', true);
       show('tipPanel', true);
       show('normalResults', false);
       text('toggleTips', 'Done');
       $('tipDir').value = data.state.direction;
       $('tipRadius').value = data.state.radius;
+      $('showAxis').checked = true;
       if (ghosts()) requestFrame(current);
       draw();
     } finally {
@@ -111,7 +184,10 @@ function createTipEditor() {
         writing = false;
         $('tipDir').value = data.state.direction;
         $('tipRadius').value = data.state.radius;
+        $('showAxis').checked = true;
         draw();
+        numbers();
+        drawChart();
       }
     }
   }
@@ -278,6 +354,7 @@ function createTipEditor() {
       'exportKeys',
     ])
       $(k).disabled = writing;
+    $('exportAxes').disabled = writing || !data.rows.some((r) => r.points);
     show('ghostLegend', ghosts());
     rail();
   }
@@ -357,7 +434,7 @@ function createTipEditor() {
   }
   function exportTips() {
     const header =
-      'recording,arena,source_frame,time_s,status,head_x_px,head_y_px,tail_x_px,tail_y_px,head_midline_index,anchor_frames,direction,radius,run_scope,practice,mm_per_px,identity';
+      'recording,arena,source_frame,time_s,status,head_x_px,head_y_px,tail_x_px,tail_y_px,head_midline_index,anchor_frames,direction,radius,run_scope,practice,mm_per_px,identity,fit_status,edited_arc_mm,edited_chord_arc_ratio,adjusted';
     const safeLabel = (s) => (/^[=+@\-\t\r]/.test(s) ? "'" + s : s);
     const quote = (v) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
     const csv = data.rows.map((r, i) =>
@@ -376,6 +453,10 @@ function createTipEditor() {
         Number(!!state.config.demo),
         state.summary.scale,
         data.state.identity,
+        r.axis_status,
+        r.arc_px == null ? null : r.arc_px * state.summary.scale,
+        r.ratio,
+        Number(!!r.adjusted),
       ]
         .map(quote)
         .join(','),
@@ -385,6 +466,44 @@ function createTipEditor() {
       active().id + '-tips.csv',
     );
   }
+  $('compareRaw').onchange = draw;
+  $('exportAxes').onclick = () => {
+    const quote = (v) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+    const lines = [
+      'arena,source_frame,time_s,tip_status,fit_status,arc_px,arc_mm,chord_arc_ratio,point_index,x_px,y_px,practice,run_scope,identity',
+    ];
+    data.rows.forEach((r, i) => {
+      if (!r.points) return;
+      const common = [
+        active().id,
+        i,
+        rows[i][0],
+        r.status,
+        r.axis_status,
+        r.arc_px,
+        r.arc_px != null ? r.arc_px * state.summary.scale : null,
+        r.ratio,
+      ];
+      (r.axis || [null]).forEach((pt, j) =>
+        lines.push(
+          [
+            ...common,
+            pt ? j : null,
+            ...(pt || [null, null]),
+            Number(!!state.config.demo),
+            state.summary.preview ? 'preview' : 'full',
+            data.state.identity,
+          ]
+            .map(quote)
+            .join(','),
+        ),
+      );
+    });
+    saveFile(
+      new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv' }),
+      active().id + '-edited-midlines.csv',
+    );
+  };
   $('toggleTips').onclick = toggle;
   $('headA').onclick = () => pin(ends());
   $('headB').onclick = () => pin(ends().reverse());
@@ -415,5 +534,19 @@ function createTipEditor() {
     );
   $('keyNext').onclick = () => navigate(keys().find((i) => i > current));
   $('tipRail').onclick = (e) => navigate(((e.offsetX - 8) / ($('tipRail').clientWidth - 16)) * last());
-  return { close, down, move, up, cancel, key, ghosts, drawGhosts, draw: drawTips };
+  return {
+    close,
+    down,
+    move,
+    up,
+    cancel,
+    key,
+    ghosts,
+    drawGhosts,
+    draw: drawTips,
+    restore,
+    ratio,
+    midline,
+    hasEdits: () => !!(data || applied)?.rows.some((r) => r.points),
+  };
 }

@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import math
 import re
 import secrets
 from pathlib import Path
@@ -64,13 +63,29 @@ def step(prev, cur):
     return choice
 
 
-def basis(line):
-    # Stable local end tangents over the outer four segments of a sampled midline.
-    direction = line[[0, -1]] - line[[4, -5]]
-    norm = np.linalg.norm(direction, axis=1)
+def closest(line, points):
+    """Project onto polyline segments, allowing inward corrections along either end."""
+    delta = np.diff(line, axis=0)
+    denom = (delta * delta).sum(1).clip(min=1e-12)
+    rel = np.asarray(points)[:, None, :] - line[:-1]
+    u = ((rel * delta).sum(2) / denom).clip(0, 1)
+    residual = np.linalg.norm(rel - u[:, :, None] * delta, axis=2)
+    i = residual.argmin(1)
+    return i + u[np.arange(2), i]
+
+
+def sample_at(line, stations):
+    return np.column_stack(
+        [np.interp(stations, np.arange(len(line)), v) for v in line.T]
+    )
+
+
+def local_frame(line, stations):
+    d = sample_at(line, stations + 2) - sample_at(line, stations - 2)
+    norm = np.linalg.norm(d, axis=1)
     if (norm < 1e-6).any():
         return None
-    u = direction / norm[:, None]
+    u = d / norm[:, None]
     return np.stack([u, np.column_stack((-u[:, 1], u[:, 0]))], axis=1) * length(line)
 
 
@@ -78,19 +93,102 @@ def anchor(line, points):
     if not usable(line):
         return None
     tips = np.asarray(points)
-    ends = line[[0, -1]]
-    costs = np.linalg.norm(np.stack([ends, ends[::-1]]) - tips, axis=2)
-    order = int(np.argmin(costs.sum(1)))
-    if abs(costs[0].sum() - costs[1].sum()) < 0.18 * length(line) or max(
-        costs[order]
-    ) > 0.22 * length(line):
-        return None
+    idx = closest(line, tips)
+    order = int(idx[0] > idx[1])
     oriented = line[::-1] if order else line
-    m = basis(oriented)
+    stations = 49 - idx if order else idx
+    if stations[0] > 16 or stations[1] < 33:
+        return None
+    residual = tips - sample_at(oriented, stations)
+    if np.linalg.norm(residual, axis=1).max() > 0.14 * length(line):
+        return None
+    m = local_frame(oriented, stations)
     if m is None:
         return None
-    offsets = np.einsum("ijk,ik->ij", m, tips - oriented[[0, -1]]) / length(line) ** 2
-    return order, offsets
+    off = np.einsum("ijk,ik->ij", m, residual) / length(line) ** 2
+    return order, np.column_stack([stations, off])
+
+
+def resample(path):
+    arc = np.r_[0, np.linalg.norm(np.diff(path, axis=0), axis=1).cumsum()]
+    return np.column_stack(
+        [np.interp(np.linspace(0, arc[-1], 50), arc, col) for col in path.T]
+    )
+
+
+def inside(path, mask):
+    xy = np.rint(path).astype(int)
+    if (xy < 0).any() or (xy >= mask.shape[::-1]).any():
+        return False
+    return mask[xy[:, 1], xy[:, 0]].all()
+
+
+def contained(path, mask):
+    steps = max(
+        1, int(np.ceil(2 * np.linalg.norm(np.diff(path, axis=0), axis=1).max()))
+    )
+    dense = np.linspace(path[:-1], path[1:], steps + 1).reshape(-1, 2)
+    return inside(dense, mask)
+
+
+def corrected(raw, points, mask):
+    """In crop coordinates, trim the old ends and smoothly enforce exact H/T constraints."""
+    points = np.asarray(points, dtype=float)
+    if not inside(points, mask):
+        return None, "outside_mask"
+    if raw is None:
+        return None, "no_midline"
+    idx = closest(raw, points)
+    if idx[0] > idx[1]:
+        raw = raw[::-1]
+        idx = 49 - idx
+    if np.allclose(raw[[0, -1]], points, atol=1e-6, rtol=0) and contained(raw, mask):
+        return raw.copy(), "oriented"
+    if idx[1] - idx[0] >= 5:
+        u = np.linspace(0, 1, 150)
+        curve = sample_at(raw, idx[0] + u * (idx[1] - idx[0]))
+        diff = points - curve[[0, -1]]
+        for end, dist in enumerate([u, 1 - u]):
+            span = np.clip(
+                2.2 * np.linalg.norm(diff[end]) / max(1, length(curve)), 0.16, 0.47
+            )
+            w = np.clip(1 - dist / span, 0, 1)
+            curve += diff[end] * (w * w * (3 - 2 * w))[:, None]
+        path = resample(curve)
+        path[[0, -1]] = points
+        if contained(path, mask):
+            return path, "refit"
+    # Fall back to a mask-constrained route biased towards the original axis.
+    import cv2
+    from scipy.ndimage import gaussian_filter1d
+    from skimage.graph import route_through_array
+
+    seeds = np.ones_like(mask, dtype=np.uint8)
+    cv2.polylines(seeds, [np.rint(raw).astype(np.int32)], False, 0, 1)
+    away = cv2.distanceTransform(seeds, cv2.DIST_L2, 5)
+    radius = cv2.distanceTransform(np.pad(mask, 1), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    cost = np.where(mask, 1 + (away + radius.max()) / (1 + radius), np.inf)
+    start, end = np.rint(points[:, ::-1]).astype(int)
+    try:
+        chain, total = route_through_array(
+            cost, tuple(start), tuple(end), fully_connected=True
+        )
+    except ValueError:
+        return None, "no_route"
+    if not np.isfinite(total) or len(chain) < 3:
+        return None, "no_route"
+    coords = np.array(chain, dtype=float)[:, ::-1]
+    for sigma in (2.0, 1.0, 0.0):
+        smooth = (
+            gaussian_filter1d(coords, sigma, axis=0, mode="nearest")
+            if sigma
+            else coords.copy()
+        )
+        smooth[[0, -1]] = points
+        path = resample(smooth)
+        if contained(path, mask):
+            return path, "mask_route"
+    return None, "no_route"
 
 
 def match(
@@ -155,11 +253,12 @@ def match(
             weight = (times[j] - times[left]) / (times[right] - times[left])
             off = (1 - weight) * off + weight * off2
         line = lines[j][::-1] if order else lines[j]
-        m = basis(line)
+        stations = off[:, 0]
+        m = local_frame(line, stations)
         if m is None:
             result[j] = blank("review")
             continue
-        pair = line[[0, -1]] + np.einsum("ij,ijk->ik", off, m)
+        pair = sample_at(line, stations) + np.einsum("ij,ijk->ik", off[:, 1:], m)
         if np.linalg.norm(pair[0] - pair[1]) < 0.2 * length(line) or (
             bounds is not None and ((pair < 0).any() or (pair >= bounds).any())
         ):
@@ -227,6 +326,8 @@ def review(db, folder, arena, body):
     )
     if state["identity"] != identity or state["schema"] != SCHEMA:
         raise ValueError("The saved keyframes belong to another run.")
+    if body.get("saved_only") and not state["keys"]:
+        return {}
     change = body.get("change")
     if change is not None:
         if state["revision"] != body.get("revision"):
@@ -249,6 +350,67 @@ def review(db, folder, arena, body):
         breaks=breaks,
         bounds=bounds,
     )
+    from read_reuse import decode
+
+    # Resolve the nearest keyframes first. Follow the previous endpoint if a
+    # branching skeleton jumps, but never move an explicit user mark.
+    frames = sorted(
+        (i for i, r in enumerate(result) if r["points"] is not None),
+        key=lambda i: min(abs(i - a) for a in result[i]["anchors"]),
+    )
+    for i in frames:
+        item = result[i]
+        record = db.execute(
+            "SELECT * FROM observations WHERE arena=? AND source_frame=?", (arena, i)
+        ).fetchone()
+        mask, _, raw = decode(record)
+        item["axis_status"] = "no_mask"
+        if mask is None:
+            continue
+        origin = np.array([record["x0"], record["y0"]])
+        pair = np.asarray(item["points"]) - origin
+        if item["status"] == "suggested":
+            size = length(lines[i])
+            if len(item["anchors"]) == 1:
+                k = i + int(np.sign(item["anchors"][0] - i))
+                if result[k]["points"] is None:
+                    result[i] = blank("review")
+                    continue
+                prior = np.array(result[k]["points"]) - origin
+                mid = np.median(lines[i][12:-12], 0) - np.median(lines[k][12:-12], 0)
+                predicted = prior + mid
+                jumps = np.linalg.norm(pair - predicted, axis=1) > 0.14 * size
+                if jumps.any():
+                    pair[jumps] = predicted[jumps]
+                    item["adjusted"] = True
+            for pt in pair:
+                if inside(pt[None, :], mask):
+                    continue
+                # Only nudge suggestions just outside the pixel mask.
+                y, x = np.nonzero(mask)
+                if not len(x):
+                    break
+                distances = (x - pt[0]) ** 2 + (y - pt[1]) ** 2
+                j = distances.argmin()
+                if distances[j] <= max(2.0, 0.025 * size) ** 2:
+                    pt[:] = [x[j], y[j]]
+                    item["adjusted"] = True
+            if not inside(pair, mask) or np.linalg.norm(pair[0] - pair[1]) < 0.2 * size:
+                result[i] = blank("review")
+                continue
+            item["points"] = (pair + origin).tolist()
+        path, how = corrected(None if raw is None else raw - origin, pair, mask)
+        item["axis_status"] = how
+        if path is not None:
+            path += origin
+            path[[0, -1]] = item["points"]
+            arc = length(path)
+            item.update(
+                axis=path.tolist(),
+                arc_px=arc,
+                ratio=float(np.linalg.norm(path[-1] - path[0]) / arc),
+            )
+    state["fit_version"] = "tip-refit-1"
     if change is not None:
         file.parent.mkdir(parents=True, exist_ok=True)
         temp = file.with_suffix(".tmp")

@@ -633,6 +633,8 @@ class Workspace:
                     if self.current == self.demo
                     else self.current / "edits"
                 )
+                if b.get("saved_only") and not folder.is_dir():
+                    return {}
                 with open_data(self.current / "data.sqlite") as db:
                     return landmarks.review(db, folder, b["arena"], b)
             if action == "download" and b["file"] in (
