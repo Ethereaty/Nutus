@@ -6,8 +6,8 @@ A flatworm can bend and straighten without travelling far. Nutus tracks one anim
 
 <p align="center">
   <a href="https://ethereaty.github.io/#nutus"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flatworm-dark.svg">
-    <img src="docs/assets/flatworm-light.svg" width="500" alt="Illustrated amber flatworm with paired eyes, a tapered tail and a white dot marking the center of its silhouette.">
+    <source media="(prefers-color-scheme: dark)" srcset="https://ethereaty.github.io/figures/flatworm-dark.svg">
+    <img src="https://ethereaty.github.io/figures/flatworm-light.svg" width="500" alt="Illustrated amber flatworm with paired eyes, a tapered tail and a white dot marking the center of its silhouette.">
   </picture></a>
 </p>
 
@@ -17,8 +17,8 @@ A flatworm can bend and straighten without travelling far. Nutus tracks one anim
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/measures-dark.svg">
-    <img src="docs/assets/measures-light.svg" width="900" alt="A centroid path, the difference between two outlines, and the chord and arc of a curved midline">
+    <source media="(prefers-color-scheme: dark)" srcset="https://ethereaty.github.io/figures/measures-dark.svg">
+    <img src="https://ethereaty.github.io/figures/measures-light.svg" width="900" alt="A centroid path, the difference between two outlines, and the chord and arc of a curved midline">
   </picture>
 </p>
 
@@ -34,8 +34,8 @@ In the [discovery analysis](CAPABILITIES.md), adding shape measurements to motio
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg">
-    <img src="docs/assets/workflow-light.svg" width="900" alt="Calibrate the scale, confirm the wells, track each animal and inspect the report">
+    <source media="(prefers-color-scheme: dark)" srcset="https://ethereaty.github.io/figures/workflow-dark.svg">
+    <img src="https://ethereaty.github.io/figures/workflow-light.svg" width="900" alt="Calibrate the scale, confirm the wells, track each animal and inspect the report">
   </picture>
 </p>
 
