@@ -23,7 +23,7 @@ On macOS, with Xcode Command Line Tools, you can build a windowed app by running
 
 ## Interpret the measurements
 
-**Coverage** reports the fraction of frames with usable positions, masks and midlines independently. An available mask can still trace the wrong object. Check original frames throughout the video. The white dot marks the centroid, terracotta the outline, gold the midline and slate blue the recent path. The trail covers at most 301 frames and skips missing positions.
+**Coverage** reports the fraction of frames with usable positions, masks and midlines independently. An available mask can still trace the wrong object. Check original frames throughout the video. The white dot marks the centroid, dusty rose the outline, pale gold the midline and slate blue the recent path. The trail covers at most 301 frames and skips missing positions.
 
 **Position only** omits shape metrics from the frame summary. The underlying tracker can still save masks at sufficient resolution. **Position and outline** adds projected area and relative depth. **Position, outline and midline** also reconstructs an independent 50-point midline from each usable mask.
 

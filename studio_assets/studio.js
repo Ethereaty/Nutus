@@ -199,7 +199,7 @@ $('history').onclick = async () => {
 $('guide').onclick = () =>
   dialog(
     'Getting started',
-    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Terracotta marks the outline, gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
+    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
   );
 function theme(dark) {
   document.documentElement.classList.toggle('dark', dark);
@@ -540,7 +540,7 @@ function draw() {
   }
   if (editing || $('showROI').checked)
     areas.forEach((a, i) => {
-      let c = sel === i ? '#a04d2e' : '#645e57';
+      let c = sel === i ? '#885d57' : '#596779';
       outline(a, c);
       if (editing && i === sel) for (let xy of handles(a)) dot(...xy, 4.5, '#fff');
       const [l, t] = bounds(a);
@@ -552,9 +552,9 @@ function draw() {
     });
   if (editing && draft.length) {
     if (draft.length === 2 && ['circle', 'ellipse', 'rect'].includes(tool))
-      outline(makeShape(tool, ...draft), '#cb711c');
+      outline(makeShape(tool, ...draft), '#956b5e');
     else {
-      stroke(draft, '#bf4e0d');
+      stroke(draft, '#956b5e');
       for (let pt of draft) dot(...pt, 4, '#fff');
     }
   }
@@ -564,13 +564,13 @@ function draw() {
       for (let i = Math.max(0, current - 300); i <= current && i < rows.length; i++) {
         const r = rows[i],
           pt = r[4] == null ? null : [r[4] / sc, r[5] / sc];
-        if (prev && pt) stroke([prev, pt], '#52677d', false, 1.6);
+        if (prev && pt) stroke([prev, pt], '#62758c', false, 1.6);
         prev = pt;
       }
     }
     if ($('showMask').checked && state.config.purpose !== 'position')
-      for (let c of layer.contours) stroke(c, '#d56443', true, 2);
-    if ($('showAxis').checked && layer.line) stroke(layer.line, '#ffd056', false, 2.3);
+      for (let c of layer.contours) stroke(c, '#b67468', true, 2);
+    if ($('showAxis').checked && layer.line) stroke(layer.line, '#e7cb95', false, 2.3);
     if ($('showCenter').checked && layer.x != null) dot(layer.x, layer.y, 4.8, '#fff');
   }
   g.restore();

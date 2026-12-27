@@ -1,45 +1,53 @@
 :root {
-  --page: #f8f7f5;
-  --paper: #fff;
-  --ink: #2d2927;
-  --muted: #6c655f;
-  --line: #e8e4df;
-  --stroke: #d9d4ce;
-  --soft: #f7f5f2;
-  --dots: #e0dbd5;
-  --accent: #914e24;
-  --wash: #faecdd;
-  --signal: #9f4b36;
-  --control: #b96047;
-  --chart: #bd654c;
-  --btn: #302c2a;
-  --btnText: white;
-  --warn: #86541a;
-  --warning: #fff8eb;
-  --red: #ac3140;
-  --shadow: 0 1px 3px #2523220b;
+  --page: #efede8;
+  --paper: #fcfbf8;
+  --ink: #393838;
+  --muted: #696661;
+  --line: #e1ded8;
+  --stroke: #d2cec7;
+  --soft: #f2f0eb;
+  --dots: #d8d4cd;
+  --accent: #78534e;
+  --wash: #ede0db;
+  --signal: #805953;
+  --control: #98716b;
+  --chart: #ab7971;
+  --coverage: #83909c;
+  --partial: #ae916c;
+  --btn: #525861;
+  --btnText: #fffefa;
+  --warn: #6c5e4e;
+  --warning: #eee7dc;
+  --red: #9c4543;
+  --shadow: 0 1px 3px #473f3909;
   color-scheme: light;
 }
 :root.dark {
-  --page: #252423;
-  --paper: #32302e;
-  --ink: #f8f5f1;
-  --muted: #cbc4bc;
-  --line: #494541;
-  --stroke: #666059;
-  --soft: #3e3a37;
-  --dots: #423f3b;
-  --accent: #ffc482;
-  --wash: #513d30;
-  --signal: #ffb399;
-  --control: #e6997f;
-  --chart: #f3a187;
-  --btn: #fdd199;
-  --btnText: #34261e;
-  --warning: #42382c;
-  --warn: #f3cd91;
-  --red: #ff9a9f;
+  --page: #292a2c;
+  --paper: #353638;
+  --ink: #f0ede6;
+  --muted: #c4c0b9;
+  --line: #48494b;
+  --stroke: #606163;
+  --soft: #404144;
+  --dots: #404040;
+  --accent: #dfbfb4;
+  --wash: #544643;
+  --signal: #e2bfb5;
+  --control: #c69f96;
+  --chart: #d2a89f;
+  --coverage: #a1aeba;
+  --partial: #c6ad8f;
+  --btn: #d8cec0;
+  --btnText: #353433;
+  --warning: #46413b;
+  --warn: #ded2c0;
+  --red: #e9a4a2;
   color-scheme: dark;
+}
+.brand img,
+#empty img {
+  filter: saturate(0.46);
 }
 * {
   box-sizing: border-box;
@@ -232,7 +240,7 @@ nav button,
   color: var(--muted);
 }
 .local i {
-  background: var(--chart);
+  background: var(--coverage);
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -330,7 +338,7 @@ input[type='checkbox'] {
 .viewport {
   position: relative;
   height: clamp(335px, 45vh, 570px);
-  background: #262422;
+  background: #343538;
   overflow: hidden;
 }
 .viewport canvas {
@@ -345,7 +353,7 @@ input[type='checkbox'] {
   pointer-events: none;
   color: white;
   text-shadow: 0 1px 2px #0009;
-  background: #272423ae;
+  background: #373637bb;
   font-size: 12px;
   border-radius: 6px;
 }
@@ -548,10 +556,10 @@ label,
 }
 .meter div {
   height: 100%;
-  background: var(--chart);
+  background: var(--coverage);
 }
 .meter .partial {
-  background: #d99040;
+  background: var(--partial);
 }
 #results .block {
   padding-top: 14px;
@@ -636,7 +644,7 @@ progress {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #302c2a;
+  background: #44464a;
   color: white;
   border-radius: 10px;
   padding: 10px 18px;
