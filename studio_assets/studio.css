@@ -1067,11 +1067,6 @@ progress {
   .reviewing .viewport {
     height: clamp(340px, calc(100vh - 340px), 720px);
   }
-  .reviewing #player {
-    position: sticky;
-    top: 8px;
-    z-index: 2;
-  }
 }
 @media (max-width: 1180px) {
   #viewTools {
