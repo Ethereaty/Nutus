@@ -1,19 +1,17 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <img src="docs/assets/logo-light.svg" width="136" alt="Nutus, a smiling amber flatworm with a motion trail">
-  </picture>
-</p>
-
 <h1 align="center">Nutus</h1>
 <p align="center"><strong>Measuring movement and posture in freshwater flatworms</strong></p>
 <p align="center"><a href="#nutus-studio">Nutus Studio</a> · <a href="#what-a-speed-trace-can-miss">How it works</a> · <a href="#try-it-on-the-two-dish-recording">Run the example</a> · <a href="docs/guide.md">User guide</a></p>
 
 A flatworm can bend and straighten without travelling far. Nutus tracks one animal per dish in overhead video, measuring its position, outline and midline frame by frame.
 
-![A synthetic flatworm bends in place. The blue dot marks its centroid and the graph shows its chord-to-arc ratio over six seconds.](docs/bending.gif)
+<p align="center">
+  <a href="https://ethereaty.github.io/#nutus"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flatworm-dark.svg">
+    <img src="docs/assets/flatworm-light.svg" width="500" alt="Illustrated amber flatworm with paired eyes, a tapered tail and a white dot marking the center of its silhouette.">
+  </picture></a>
+</p>
 
-*The blue dot hardly moves as the body bends.* In frames 46–134 of this [synthetic recording](examples/synthetic/DSC_demo.MOV), the centroid ended just 0.031 mm from its starting position. The chord-to-arc ratio ranged from 0.918 to 0.999. [Explore the frames](https://ethereaty.github.io/#nutus) · [Figure notes](docs/figure-notes.md)
+[Explore the illustration](https://ethereaty.github.io/#nutus) · [How to interpret the measurements](docs/figure-notes.md)
 
 ## What a speed trace can miss
 
@@ -26,7 +24,7 @@ A flatworm can bend and straighten without travelling far. Nutus tracks one anim
 
 The **centroid** tracks where the worm goes. Comparing **outlines** between frames reveals movement around that point. Once the animal holds a curl, the outlines may barely change, but the **midline** still shows the bend.
 
-The chart in the animation divides the straight-line distance between the ends of the midline by the distance along it. A straight midline gives a ratio of 1. As the body bends, the ratio falls.
+The **chord-to-arc ratio** divides the straight-line distance between the ends of the midline by the length along it. A straight midline gives a ratio of 1. As the body bends, the ratio falls.
 
 ### Does shape help identify curls in animal recordings?
 
