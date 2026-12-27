@@ -6,6 +6,7 @@
     <title>Nutus Studio · Flatworm tracking</title>
     <link rel="icon" href="/logo.svg" />
     <link rel="stylesheet" href="/studio.css" />
+    <script defer src="/tips.js"></script>
     <script defer src="/studio.js"></script>
   </head>
   <body>
@@ -73,6 +74,17 @@
               <canvas id="image" aria-label="Source video with tracking overlays"></canvas>
               <div id="frameTag"></div>
               <div id="scaleBar"></div>
+            </div>
+            <div id="tipTrack" hidden>
+              <canvas
+                id="tipRail"
+                aria-label="Tip keyframes and suggested ranges. Click to seek."
+              ></canvas>
+              <div class="line">
+                <small id="tipStats"></small><span class="spacer"></span>
+                <button id="keyPrev" title="Previous keyframe">‹ Key</button>
+                <button id="keyNext" title="Next keyframe">Key ›</button>
+              </div>
             </div>
             <div class="strip">
               <button id="play" class="round" data-icon="play" title="Play or pause"></button
@@ -169,22 +181,71 @@
             </div>
             <div class="label">Arena</div>
             <select id="region" aria-label="Arena"></select>
-            <div class="line block">
-              <b>Coverage</b><span class="spacer"></span><small id="totals"></small>
+            <div id="tipToggle" class="line">
+              <button id="toggleTips">Edit head &amp; tail</button>
+              <small id="tipSaved"></small>
             </div>
-            <div id="coverage"></div>
-            <div class="line block">
-              <b>Frame details</b><span class="spacer"></span><small id="source"></small>
+            <div id="tipPanel" hidden>
+              <div class="line">
+                <b>Tip keyframes</b><span class="spacer"></span><span id="tipStatus" class="tag"></span>
+              </div>
+              <p id="tipHint" aria-live="polite"></p>
+              <div class="tipPair" id="chooseEnd">
+                <button id="headA">A is head</button><button id="headB">B is head</button>
+              </div>
+              <div class="tipPair">
+                <button id="placeTips">Place H &amp; T</button><button id="swapTips">Swap H / T</button>
+              </div>
+              <button id="pinTips" class="primary">Confirm keyframe</button>
+              <div class="tipPair">
+                <button id="tipBlock">Mark unclear</button><button id="tipRemove">Remove key</button>
+              </div>
+              <div class="line block"><b>Match nearby frames</b></div>
+              <div class="tipPair">
+                <select id="tipDir" aria-label="Propagation direction">
+                  <option value="both">Both ways</option>
+                  <option value="backward">Backward</option>
+                  <option value="forward">Forward</option></select
+                ><select id="tipRadius" aria-label="Maximum distance from a keyframe">
+                  <option value="0">Key only</option>
+                  <option value="5">5 frames</option>
+                  <option value="15">15 frames</option>
+                  <option value="30">30 frames</option>
+                  <option value="60">60 frames</option>
+                  <option value="150">150 frames</option>
+                </select>
+              </div>
+              <label id="ghostLabel"><input type="checkbox" id="ghostTips" />Adjacent outlines</label>
+              <small id="ghostLegend" hidden>Dashed blue · previous &nbsp; / &nbsp; ochre · next</small>
+              <div class="tipPair">
+                <button id="tipUndo">Undo</button><button id="tipRedo">Redo</button>
+              </div>
+              <div class="tipPair">
+                <button id="exportTips">Tips CSV</button><button id="exportKeys">Keys JSON</button>
+              </div>
+              <small id="tipCaution"
+                >H = head tip · T = tail tip. Dashed markers are estimates. Only manual edits are saved.
+                Raw tracking stays unchanged.</small
+              >
             </div>
-            <div id="metrics"></div>
-            <div class="note" id="reason"></div>
-            <div class="line block"><b>Export</b></div>
-            <div class="downloads">
-              <button data-file="metrics.csv" data-icon="down">Frame CSV</button
-              ><button data-file="data.sqlite" data-icon="db">SQLite</button>
+            <div id="normalResults">
+              <div class="line block">
+                <b>Coverage</b><span class="spacer"></span><small id="totals"></small>
+              </div>
+              <div id="coverage"></div>
+              <div class="line block">
+                <b>Frame details</b><span class="spacer"></span><small id="source"></small>
+              </div>
+              <div id="metrics"></div>
+              <div class="note" id="reason"></div>
+              <div class="line block"><b>Export</b></div>
+              <div class="downloads">
+                <button data-file="metrics.csv" data-icon="down">Frame CSV</button
+                ><button data-file="data.sqlite" data-icon="db">SQLite</button>
+              </div>
+              <button class="link" id="geometry" data-file="arenas.json">Download arena settings</button>
+              <button id="full" class="primary">Analyze full video</button>
             </div>
-            <button class="link" id="geometry" data-file="arenas.json">Download arena settings</button>
-            <button id="full" class="primary">Analyze full video</button>
           </section>
           <section class="warn" id="warn"></section>
         </aside>

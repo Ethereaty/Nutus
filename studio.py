@@ -614,7 +614,27 @@ class Workspace:
             if action == "series":
                 return series(self.current, b["arena"])
             if action == "overlay":
-                return overlay(self.current, b["arena"], int(b["frame"]))
+                i = int(b["frame"])
+                data = overlay(self.current, b["arena"], i)
+                if b.get("ghosts"):
+                    count = load(self.current / "summary.json")["frames"]
+                    data["ghosts"] = [
+                        overlay(self.current, b["arena"], j)["contours"]
+                        if 0 <= j < count
+                        else []
+                        for j in (i - 1, i + 1)
+                    ]
+                return data
+            if action == "tips":
+                import landmarks
+
+                folder = (
+                    self.root / "example-edits"
+                    if self.current == self.demo
+                    else self.current / "edits"
+                )
+                with open_data(self.current / "data.sqlite") as db:
+                    return landmarks.review(db, folder, b["arena"], b)
             if action == "download" and b["file"] in (
                 "metrics.csv",
                 "data.sqlite",
@@ -665,6 +685,7 @@ class Handler(BaseHTTPRequestHandler):
         files = {
             "/": (ASSETS / "index.html", "text/html; charset=utf-8"),
             "/studio.css": (ASSETS / "studio.css", "text/css"),
+            "/tips.js": (ASSETS / "tips.js", "text/javascript"),
             "/studio.js": (ASSETS / "studio.js", "text/javascript"),
             "/logo.svg": (ROOT / "docs/assets/logo-light.svg", "image/svg+xml"),
         }

@@ -42,6 +42,37 @@ class StudioTests(unittest.TestCase):
         self.assertIsNotNone(studio.overlay(self.run_dir, "arena_01", 46)["line"])
         self.assertIsNone(studio.overlay(self.run_dir, "arena_01", 0)["line"])
         self.assertTrue((self.run_dir / "metrics.csv").exists())
+        # Saving manual tips must not edit either tracking artifact or another arena.
+        import landmarks
+
+        path = self.run_dir / "data.sqlite"
+        db_before = path.read_bytes()
+        csv_before = (self.run_dir / "metrics.csv").read_bytes()
+        line = studio.overlay(self.run_dir, "arena_01", 46)["line"]
+        payload = {
+            "revision": "0",
+            "change": {
+                "keys": {"46": [line[0], line[-1]], "48": None},
+                "radius": 15,
+                "direction": "both",
+            },
+        }
+        with studio.open_data(path) as db:
+
+            def review(name, change):
+                return landmarks.review(db, self.run_dir / "edits", name, change)
+
+            saved = review("arena_01", payload)
+            self.assertEqual(saved["rows"][46]["status"], "manual")
+            self.assertEqual(saved["rows"][47]["status"], "suggested")
+            self.assertEqual(saved["rows"][48]["status"], "blocked")
+            self.assertIsNone(saved["rows"][49]["points"])
+            self.assertEqual(review("arena_01", {}), saved)
+            self.assertEqual(review("arena_02", {})["state"]["keys"], {})
+            with self.assertRaisesRegex(ValueError, "changed elsewhere"):
+                review("arena_01", payload)
+        self.assertEqual(db_before, path.read_bytes())
+        self.assertEqual(csv_before, (self.run_dir / "metrics.csv").read_bytes())
 
     def test_limits(self):
         for key, value in [("scale", 0), ("arenas", []), ("purpose", "bad")]:

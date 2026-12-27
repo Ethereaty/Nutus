@@ -199,7 +199,7 @@ $('history').onclick = async () => {
 $('guide').onclick = () =>
   dialog(
     'Getting started',
-    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
+    '<b>1. Calibrate the video</b><p>Enter a scale in mm/px or draw a line across a known distance in the same imaging plane. Check the scale whenever you change cameras or magnification.</p><b>2. Draw one arena per animal</b><p>Drag to draw a circle, ellipse or rectangle. For an irregular boundary, click each corner and press Enter. Keep arenas separate. Measure the animal when extended.</p><b>3. Check the first 60 frames</b><p>Preview uses portable tracking. If the animal is shorter than 192 pixels, only positions are available. An aligned empty arena helps when the animal stays still or touches the rim.</p><b>4. Review a frame</b><p>Click the trace to inspect a frame. Dusty rose marks the outline, pale gold marks the midline, and a white dot marks the centroid. Use the arrow keys to step, Space to play and the scroll wheel to zoom. Hold Space and drag to pan. Playback speed depends on your computer. Measurements use source timestamps.</p><b>5. Check head and tail tips</b><p>Open Edit head &amp; tail. Choose which end is the head, or click Place H &amp; T and mark the two visible tips. Drag markers to refine them. Confirm a suggested frame to pin it. Mark unclear stops matching across that frame. Estimates follow the midline and may drift. Export edits separately using Tips CSV.</p><b>6. Export the data</b><p>Blank entries mean missing data. Relative depth is the deepest indentation divided by the convex hull diameter. It is a geometric ratio, not a probability. Midline endpoints do not identify the head and tail.</p>',
   );
 function theme(dark) {
   document.documentElement.classList.toggle('dark', dark);
@@ -242,6 +242,7 @@ function fitRegion() {
   draw();
 }
 async function loadState(data) {
+  tips.close();
   stop();
   serial++;
   state = data;
@@ -287,6 +288,7 @@ async function loadState(data) {
   if (data.busy) watch();
 }
 async function mode(edit) {
+  tips.close();
   stop();
   editing = edit;
   show('settings', edit);
@@ -341,6 +343,7 @@ async function mode(edit) {
 $('edit').onclick = () => mode(true);
 $('back').onclick = () => loadState(state);
 async function region() {
+  tips.close();
   const name = active().id;
   const stats = state.summary.arenas[sel],
     n = state.summary.frames;
@@ -398,7 +401,7 @@ async function pump() {
       wanted = null;
       const [response, ov] = await Promise.all([
         api('frame', { frame: n }, true),
-        edit ? null : api('overlay', { arena: name, frame: n }),
+        edit ? null : api('overlay', { arena: name, frame: n, ghosts: tips.ghosts() }),
       ]);
       const img = await createImageBitmap(await response.blob());
       if (id !== serial || editing !== edit || (!edit && name !== active()?.id)) {
@@ -559,6 +562,7 @@ function draw() {
     }
   }
   if (!editing && layer) {
+    tips.drawGhosts(g, stroke);
     if ($('showPath').checked) {
       let prev = null;
       for (let i = Math.max(0, current - 300); i <= current && i < rows.length; i++) {
@@ -572,6 +576,7 @@ function draw() {
       for (let c of layer.contours) stroke(c, '#b67468', true, 2);
     if ($('showAxis').checked && layer.line) stroke(layer.line, '#e7cb95', false, 2.3);
     if ($('showCenter').checked && layer.x != null) dot(layer.x, layer.y, 4.8, '#fff');
+    tips.draw(g, z);
   }
   g.restore();
 }
@@ -902,6 +907,7 @@ $('image').onpointerdown = (e) => {
   stop();
   const pt = point(e);
   $('image').setPointerCapture(e.pointerId);
+  if (!space && tips.down(pt)) return;
   if (!space && editing && tool === 'poly') {
     draft.push(pt);
     $('finish').disabled = draft.length < 3;
@@ -929,6 +935,7 @@ $('image').onpointerdown = (e) => {
   drag = { kind: 'pan', x: e.clientX, y: e.clientY, origin: { ...camera } };
 };
 $('image').onpointermove = (e) => {
+  if (tips.move(e)) return;
   if (!drag) return;
   const p = point(e);
   if (drag.kind === 'pan') {
@@ -961,6 +968,7 @@ $('image').onpointermove = (e) => {
   draw();
 };
 $('image').onpointerup = (e) => {
+  if (tips.up(e)) return;
   if (!drag) return;
   let kind = drag.kind;
   drag = null;
@@ -1002,6 +1010,7 @@ $('image').onpointerup = (e) => {
   } else addShape(makeShape(tool, p, q));
 };
 $('image').onpointercancel = () => {
+  tips.cancel();
   drag = null;
   draft = [];
   draw();
@@ -1170,6 +1179,7 @@ document.querySelectorAll('[data-file]').forEach(
     }),
 );
 window.onkeydown = (e) => {
+  if (tips.key(e)) return;
   if (!video || document.querySelector('dialog[open]') || /INPUT|SELECT|BUTTON/.test(e.target.tagName))
     return;
   if (e.key === 'Escape' && editing) setTool('select');
@@ -1203,5 +1213,6 @@ new ResizeObserver(() => {
   draw();
   drawChart();
 }).observe($('viewport'));
+const tips = createTipEditor();
 theme(localStorage.nutusTheme === 'dark');
 api('state').then(loadState).catch(error);

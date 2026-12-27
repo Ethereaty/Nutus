@@ -852,3 +852,74 @@ progress {
     gap: 6px;
   }
 }
+#tipToggle {
+  margin-top: 12px;
+  justify-content: space-between;
+}
+#toggleTips {
+  background: var(--wash);
+  color: var(--accent);
+  border-color: transparent;
+  font-weight: 600;
+}
+#tipPanel {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+#tipPanel p {
+  line-height: 1.5;
+  min-height: 58px;
+  margin: 8px 0;
+}
+#tipPanel button,
+#tipTrack button,
+#tipPanel select {
+  font-size: 12px;
+  padding: 7px 6px;
+}
+#tipPanel button.primary {
+  width: 100%;
+  margin-top: 8px;
+}
+#tipPanel select {
+  height: 34px;
+}
+#tipTrack {
+  padding: 3px 18px 0;
+}
+#tipTrack button {
+  border: 0;
+  padding: 2px 5px;
+  color: var(--accent);
+}
+#tipTrack .line {
+  gap: 4px;
+}
+#tipTrack small {
+  font-size: 11px;
+}
+#tipRail {
+  width: 100%;
+  height: 28px;
+  display: block;
+  cursor: pointer;
+}
+#tipCaution {
+  margin-top: 12px;
+}
+.tipPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 8px;
+}
+#ghostLabel {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0 5px;
+}
+#tipSaved {
+  font-size: 11px;
+}
