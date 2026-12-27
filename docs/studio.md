@@ -10,6 +10,19 @@ Keep the terminal open. The local web server listens on 127.0.0.1 and starts you
 
 On macOS, with Xcode Command Line Tools, you can build a windowed app by running `python studio_macos/build.py` from the same environment. The app keeps a reference to that Python executable and your local output directory. Keep both in place. This is an ad hoc local build. It does not bundle Python or provide a notarized installer for other Macs.
 
+## Try the bundled recording
+
+After installation, run this from the repository root in the activated environment.
+
+```sh
+python nutus.py studio --video examples/synthetic/DSC_demo.MOV
+```
+
+1. Click **Load settings** below the video and select `examples/synthetic/arenas.json`. You should see two circular arenas.
+2. Select **Choose background (.npy)** and open `examples/synthetic/background.npy`. Leave the measurement setting on **Position, outline and midline**. Use these settings only with the bundled synthetic video.
+3. Click **Preview**. The first four frames are empty by design. Go to frame 46 and switch between the two arenas to inspect the outlines. Select **Analyze full video** to process all 181 frames.
+4. To practice editing, choose **Edit midline & tips** on a frame with a visible midline. The synthetic shape has no anatomical head. Pick an end to practice the controls. Preview and full runs keep separate keyframes.
+
 ## From video to results
 
 1. Choose **Open video**. Browse to a local file or paste its full path. Use the original recording to preserve image detail and timestamps. The example button appears only if an example is configured locally.
@@ -29,7 +42,7 @@ On macOS, with Xcode Command Line Tools, you can build a windowed app by running
 
 | Output | Contents |
 |---|---|
-| metrics.csv | Per-frame time, arena, position and source, projected area, indentation depth, midline arc length, chord-to-arc ratio and availability fields. run_scope distinguishes previews from full runs, practice flags example data, and mm_per_px records the scale. Blanks mean missing or unrequested. |
+| metrics.csv | Per-frame time, arena, position and source, projected area, indentation depth, midline arc length, chord-to-arc ratio and availability fields. run_scope distinguishes previews from full runs, practice flags runs based on a configured demo (opening a synthetic file directly with `--video` leaves it at 0), and mm_per_px records the scale. Blanks mean missing or unrequested. |
 | data.sqlite | Standard [reuse data](reuse.md) plus a studio_metrics table for plotting. The original axis reason codes are preserved in the observations table. |
 | arenas.json | Confirmed geometry and scale bound to the original recording. |
 | track/ | Original tracker output including measurements.csv, metadata, masks and quality flags. |

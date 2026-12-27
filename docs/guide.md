@@ -1,6 +1,6 @@
 # Nutus user guide
 
-[Project overview](../README.md) · [中文快速上手](../QUICKSTART.zh.md)
+[Project overview](../README.md) · [Nutus Studio](studio.md) · [中文快速上手](../QUICKSTART.zh.md)
 
 ## Install and run the bundled example
 

@@ -7,7 +7,7 @@
 
 <h1 align="center">Nutus</h1>
 <p align="center"><strong>Measuring movement and posture in freshwater flatworms</strong></p>
-<p align="center"><a href="#what-a-speed-trace-can-miss">How it works</a> · <a href="#try-it-on-the-two-dish-recording">Run the example</a> · <a href="docs/guide.md">User guide</a> · <a href="QUICKSTART.zh.md">中文说明</a></p>
+<p align="center"><a href="#nutus-studio">Nutus Studio</a> · <a href="#what-a-speed-trace-can-miss">How it works</a> · <a href="#try-it-on-the-two-dish-recording">Run the example</a> · <a href="docs/guide.md">User guide</a> · <a href="QUICKSTART.zh.md">中文说明</a></p>
 
 A flatworm can bend and straighten without travelling far. Nutus tracks one animal per dish in overhead video, measuring its position, outline and midline frame by frame.
 
@@ -51,7 +51,15 @@ For the underlying numbers, see `example-results/DSC_demo/measurements.csv`. A b
 
 ## Nutus Studio
 
-After installation, run `python nutus.py studio` for the English local workbench. [Choose a video, draw arenas and review measurements](docs/studio.md) without writing a project file.
+After [installation](docs/guide.md#install-and-run-the-bundled-example), open the workbench in your browser from the Nutus folder.
+
+```sh
+python nutus.py studio
+```
+
+Draw one arena per animal and select **Preview** to check the first 60 frames. Open **Edit midline & tips** to adjust a curve and compare neighboring frames. Check the suggested head and tail against the video before confirming. **Edited midlines CSV** exports the corrections and suggestions separately from the original tracking data.
+
+[Try Studio with the bundled recording](docs/studio.md#try-the-bundled-recording) · [Review head and tail assignments](docs/studio.md#correct-head-and-tail-tips)
 
 ## Using your own recordings
 

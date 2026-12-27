@@ -7,7 +7,7 @@
 
 <h1 align="center">Nutus</h1>
 <p align="center"><strong>从俯拍录像测量淡水扁形动物的运动与姿态</strong></p>
-<p align="center"><a href="#跑通示例">跑通示例</a> · <a href="能力与使用边界.md">测量边界</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="#nutus-studio">可视化工作台</a> · <a href="#跑通示例">跑通示例</a> · <a href="能力与使用边界.md">测量边界</a> · <a href="README.md">English</a></p>
 
 涡虫在原地弯曲、伸直，身体中心却可能几乎没动。Nutus 逐帧追踪每个培养皿中的一只动物，记录它的位置、轮廓和中线。
 
@@ -50,6 +50,23 @@ python3.12 -m venv .venv
 ```
 
 打开 `example-results/report.html`。参考环境下，每皿 181 帧，177 帧通过。逐帧读数在 `example-results/DSC_demo/measurements.csv`。空白表示缺测，不填零。重新运行要另设输出目录。
+
+## Nutus Studio
+
+安装依赖后，在 Nutus 目录运行下面的命令。浏览器会打开英文工作台，录像和结果都保存在本机。使用期间请保持终端开启。
+
+```sh
+.venv/bin/python nutus.py studio
+```
+
+Windows 用户把 `.venv/bin/python` 换成 `.venv\Scripts\python.exe`。
+
+1. 点 **Open video** 选择录像。先设好标尺，再给每只动物画一个独立区域，填写或测量体长。
+2. 点 **Preview** 检查前 60 帧。确认轮廓和标尺后，点 **Analyze full video**。预览和全片的标注分别保存，建议在全片上正式标注。
+3. 在结果页选择区域，点 **Edit midline & tips**。拖动金色中线调整弯曲，按 Enter 保存关键帧。**Neighbors** 显示前后帧。**Check H/T** 提示方向可能不一致，需要对照录像判断。
+4. **Tips CSV** 记录每一帧的标注状态，**Edited midlines CSV** 包含修正和建议的中线坐标。只需要人工确认的帧时，筛选后者的 `tip_status` 为 `manual`。原始 **Frame CSV** 和 **SQLite** 保持不变。
+
+[用附带的合成录像试用工作台](docs/studio.md#try-the-bundled-recording) · [操作和快捷键](docs/studio.md#review-neighboring-frames)
 
 ## 处理新录像
 

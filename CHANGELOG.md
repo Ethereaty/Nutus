@@ -2,6 +2,12 @@
 
 This software candidate follows 0.2.2rc1. Use 0.2.1 and the frozen research archive for the manuscript. No study model has been refitted in this distribution.
 
+## Nutus Studio on the main branch
+
+- Run `python nutus.py studio` for local video setup, multi-arena tracking, linked measurements and frame review. The [Studio guide](docs/studio.md) includes a walkthrough with the synthetic recording.
+- Head and tail keyframes, hand-drawn midlines and neighboring-frame suggestions are stored separately from the original measurements. Review suggestions before using them. The direction check flags inconsistent assignments without identifying the anatomical head.
+- Studio reports relative depth using the convex hull diameter. The legacy offline example uses the inertia major axis. Keep these measurements separate.
+
 ## Changes affecting results
 
 - Position features use only qualified coordinates. Net displacement needs both endpoints. Sampled path needs a continuous valid track across all intervals. A rejected point can now remove a local activity score. The paired curl models retain their own qualified step and missing-feature rules. The separate rescue trace never fills a contour.
