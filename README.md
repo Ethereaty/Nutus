@@ -11,7 +11,7 @@ A flatworm can bend and straighten without travelling far. Nutus tracks one anim
   </picture></a>
 </p>
 
-[Explore the illustration](https://ethereaty.github.io/#nutus) · [How to interpret the measurements](docs/figure-notes.md)
+[Watch the 23-second preview](https://ethereaty.github.io/#nutus-preview) · [Explore the illustration](https://ethereaty.github.io/#nutus) · [How to interpret the measurements](docs/figure-notes.md)
 
 ## What a speed trace can miss
 
